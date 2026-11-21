@@ -1,0 +1,18 @@
+# ESP-IDF builds with xtensa GCC; clangd does not know these flags.
+CompileFlags:
+  CompilationDatabase: firmware/build
+  Remove:
+    - -mlongcalls
+    - -mtext-section-literals
+    - -fno-shrink-wrap
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+    - -fzero-init-padding-bits=*
+    - -mdisable-hardware-atomics
+---
+# Outside code keeps its own names; don't flag them.
+If:
+  PathMatch: (.*managed_components|.*components/amy/amy|.*esp-idf.*)/.*
+Diagnostics:
+  ClangTidy:
+    Remove: readability-identifier-naming

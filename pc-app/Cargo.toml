@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["piano_link", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Hao Tran"]
+license = "MIT"

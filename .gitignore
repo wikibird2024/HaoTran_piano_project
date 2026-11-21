@@ -1,0 +1,19 @@
+# ESP-IDF
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/test_host/build/
+firmware/components/amy/amy/
+
+# PC app
+pc-app/node_modules/
+pc-app/dist/
+pc-app/target/
+pc-app/src-tauri/target/
+pc-app/src-tauri/gen/
+
+# Editors / OS
+.cache/
+*.swp
+.DS_Store

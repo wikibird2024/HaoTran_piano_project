@@ -1,0 +1,24 @@
+[package]
+name = "piano_link"
+description = "Piano64 link protocol, USB / BLE transports, firmware upload and rescue flash"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1"
+btleplug = "0.13"
+crc32fast = "1"
+espflash = { version = "4", default-features = false, features = ["serialport"] }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serialport = "4"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+uuid = "1"
+
+[dev-dependencies]
+hex = "0.4"
