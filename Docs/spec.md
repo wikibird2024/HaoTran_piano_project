@@ -124,10 +124,12 @@ before B closes gives no note. Bounce on A keeps the first travel start time.
 | Speaker | the old built-in one | ⚪ ohms and watts |
 | Safety | amp off (SD low) from the first line of boot; fade in; volume limit | 🟢 |
 
-🟡 **Risk:** AMY's piano is additive (up to 20 partials per note). AMY's own
-note says about 9 simple voices on an ESP32-S3; the piano costs more. If
-the Health page shows load over 90% with chords: fewer partials, an AMY
-sample voice, or the ESP32-P4. The engine sits behind `sound_engine.h`, so
+🟡 **Risk:** AMY's piano is additive (up to 20 partials per note). ⚪ The
+voice count on an ESP32-S3 is not known until measured. If the Health page
+shows load over 90% with chords: fewer partials, an AMY sample voice
+(the pick in `Docs/product-research.md`), or the ESP32-P4.
+🟡 **Latency:** AMY's default I2S buffer is 6 × 256 samples, about 35 ms
+(its own note in `i2s.c`); a piano needs under 10 ms. See the research doc. The engine sits behind `sound_engine.h`, so
 swapping it touches one component.
 
 ---
