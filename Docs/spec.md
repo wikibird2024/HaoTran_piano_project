@@ -156,8 +156,9 @@ swapping it touches one component.
 
 PC app: Tauri 2 (Rust) + Svelte. Pages: Connect, Live (key view, test
 notes, USB MIDI monitor), Logs, Settings (with touch-curve preview),
-Firmware (upload, URL update, rescue flash), Health. All logic is in the
-Rust library `piano_link` (tested without hardware).
+Firmware (upload, URL update, rescue flash), Health. All logic is in Rust
+crates tested without hardware; layers, board worker and saved files:
+`Docs/pc-app-architecture.md`.
 
 ---
 
