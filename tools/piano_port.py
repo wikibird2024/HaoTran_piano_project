@@ -1,8 +1,8 @@
 """A small Piano64 link client for the Python tools (bench runner, tests).
 
 Opens the piano's USB serial port (or the fake piano's pty), sends requests
-and waits for the reply with the same seq; key events and log lines are
-collected on a reader thread. Standard library only, Linux / macOS.
+and waits for the reply with the same seq; key events are collected on a
+reader thread (log lines are skipped). Standard library only, Linux / macOS.
 """
 from __future__ import annotations
 
@@ -44,7 +44,6 @@ class PianoPort:
         attributes[4] = attributes[5] = termios.B115200  # USB CDC ignores it; a UART bridge does not
         termios.tcsetattr(self._fd, termios.TCSANOW, attributes)
         self.key_events: queue.Queue[KeyEvent] = queue.Queue()
-        self.log_lines: list[str] = []
         self._replies: dict[int, Frame] = {}
         self._reply_arrived = threading.Condition()
         self._seq = 0
@@ -67,7 +66,10 @@ class PianoPort:
         """Sends a request and returns its reply; a NACK raises PianoError."""
         self._seq = self._seq % SEQ_MAX + 1
         seq = self._seq
-        os.write(self._fd, encode_frame(COMMANDS[command_name], seq, body))
+        try:
+            os.write(self._fd, encode_frame(COMMANDS[command_name], seq, body))
+        except OSError as error:  # the piano restarted or the cable came out
+            raise PianoError(f"link closed: {error}") from error
         give_up_at = time.monotonic() + timeout_s
         with self._reply_arrived:
             while seq not in self._replies:
@@ -110,8 +112,6 @@ class PianoPort:
             key_index, is_pressed, velocity, note = frame.body[:4]
             self.key_events.put(KeyEvent(time.monotonic(), key_index, bool(is_pressed), velocity,
                                          None if note == 0xFF else note))
-        elif frame.name == "LOG":
-            self.log_lines.append(frame.body.decode("utf-8", "replace").rstrip())
         elif frame.seq != 0:
             with self._reply_arrived:
                 self._replies[frame.seq] = frame

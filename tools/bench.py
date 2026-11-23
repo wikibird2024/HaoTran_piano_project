@@ -306,20 +306,26 @@ def pick_steps(only: str | None) -> list[BenchStep]:
 
 
 def run_steps(bench: Bench, steps: list[BenchStep]) -> list[StepResult]:
-    """Runs every step (a crash is that step's failure), then ALL_NOTES_OFF,
-    also after Ctrl+C: no test note is ever left sounding."""
+    """Runs every step, then ALL_NOTES_OFF: no test note is ever left sounding.
+    A crash is that step's failure; Ctrl+C stops the run. Both keep the
+    results so far, so the report is still written."""
     results: list[StepResult] = []
     try:
         for number, step in enumerate(steps, 1):
             print(f"[{number}/{len(steps)}] {step.title}", flush=True)
             started = time.perf_counter()
+            is_stopped = False
             try:
                 has_passed, detail = step.run(bench)
-            except (PianoError, OSError, ValueError, KeyError) as error:
+            except KeyboardInterrupt:
+                is_stopped, has_passed, detail = True, False, "stopped (Ctrl+C)"
+            except Exception as error:  # noqa: BLE001 - a crash is this step's failure, the run goes on
                 has_passed, detail = False, f"error: {error}"
             duration_ms = round((time.perf_counter() - started) * 1000)
             results.append(StepResult(step.step_id, step.milestone, step.title, has_passed, detail, duration_ms))
             print(f"   {'PASS' if has_passed else 'FAIL'}: {detail}", flush=True)
+            if is_stopped:
+                break
     finally:
         try:
             bench.port.request("ALL_NOTES_OFF")

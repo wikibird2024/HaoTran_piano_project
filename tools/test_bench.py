@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import bench
-from piano_port import KeyEvent
+from piano_port import KeyEvent, PianoError, PianoPort
 
 FAKE_PIANO = Path(__file__).resolve().parent / "fake_piano.py"
 
@@ -58,6 +58,44 @@ class PureChecks(unittest.TestCase):
         self.assertIn("not a real check", bench.Operator(True).ask("ok?")[1])
 
 
+class RecordingPort:
+    """Stands in for PianoPort: keeps the command names sent."""
+
+    def __init__(self):
+        self.sent = []
+
+    def request(self, command_name, body=b""):
+        self.sent.append(command_name)
+
+
+def step(step_id, run):
+    return bench.BenchStep(step_id, step_id, run)
+
+
+class EndOfRun(unittest.TestCase):
+    def run_steps(self, steps):
+        port = RecordingPort()
+        results = bench.run_steps(bench.Bench(port, bench.Operator(True), 1.0, 24), steps)
+        return port.sent, results
+
+    def test_notes_off_after_a_crash_and_the_run_goes_on(self):
+        def crash(_bench):
+            raise TypeError("'<=' not supported")
+        sent, results = self.run_steps([step("m4-crash", crash), step("m4-next", lambda _bench: (True, "ok"))])
+        self.assertEqual([result.has_passed for result in results], [False, True])
+        self.assertIn("not supported", results[0].detail)
+        self.assertEqual(sent[-1], "ALL_NOTES_OFF")
+
+    def test_ctrl_c_stops_the_run_keeps_results_and_still_sends_notes_off(self):
+        def press_ctrl_c(_bench):
+            raise KeyboardInterrupt
+        sent, results = self.run_steps([step("m1-a", lambda _bench: (True, "ok")), step("m1-b", press_ctrl_c),
+                                        step("m1-never", lambda _bench: (True, "ok"))])
+        self.assertEqual([(result.step_id, result.detail) for result in results],
+                         [("m1-a", "ok"), ("m1-b", "stopped (Ctrl+C)")])
+        self.assertEqual(sent, ["ALL_NOTES_OFF"])
+
+
 class RunAgainstFakePiano(unittest.TestCase):
     def setUp(self):
         # 5 ms per demo key: every key in 0.3 s, 10 hits on one key in 3.2 s
@@ -94,6 +132,14 @@ class RunAgainstFakePiano(unittest.TestCase):
         suite = ElementTree.parse(next(Path(self.report_dir.name).glob("*.xml"))).getroot()
         failure = suite.find("testcase/failure")
         self.assertIn("of 10 hits on key 99", failure.get("message"))
+
+    def test_piano_gone_is_a_piano_error(self):
+        with PianoPort(self.port_path) as port:
+            port.request("HELLO")
+            self.fake.kill()
+            self.fake.wait()
+            with self.assertRaises(PianoError):  # not OSError: the end-of-run notes off catches PianoError
+                port.request("ALL_NOTES_OFF")
 
     def test_bad_port_is_not_started(self):
         self.assertEqual(bench.main(["--port", "/no/such/port", "--report-dir", self.report_dir.name]), bench.NOT_STARTED)
