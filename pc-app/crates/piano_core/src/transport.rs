@@ -75,13 +75,21 @@ pub fn list_serial_ports() -> Vec<SerialPortEntry> {
         .collect()
 }
 
+/// A pseudo terminal (the fake piano, `tools/fake_piano.py`) has no modem
+/// lines, so setting DTR there fails with ENOTTY. Real ports still need it.
+fn is_pty(path: &str) -> bool {
+    std::fs::canonicalize(path).is_ok_and(|real_path| real_path.starts_with("/dev/pts/"))
+}
+
 /// Opens the piano's USB serial port. DTR on tells the firmware a PC is there.
 pub fn open_serial(path: &str) -> Result<TransportLink> {
     let mut port = serialport::new(path, SERIAL_BAUD)
         .timeout(SERIAL_READ_TIMEOUT)
         .open()
         .with_context(|| format!("cannot open {path}"))?;
-    port.write_data_terminal_ready(true)?;
+    if !is_pty(path) {
+        port.write_data_terminal_ready(true)?;
+    }
     let mut writer = port.try_clone()?;
     let mut reader = port;
 

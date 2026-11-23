@@ -190,9 +190,9 @@ Protocol Lab). Out of scope there: firmware upload (PC does it).
 
 | Step | What | Check |
 |---|---|---|
-| A | Split into `piano_protocol` + `piano_core`, thin commands, `EventSink` | all moved tests pass, frontend builds |
-| B | Idea 1: `tools/piano_link.py`, `fake_piano.py`, `just fake-piano`; `piano_core` tests against it | tests pass |
-| C | Board worker + STOP ALL (+ `ALL_NOTES_OFF` in firmware) | worker tests, firmware build, host tests |
+| A | 🟢 done 2026-11-23: Split into `piano_protocol` + `piano_core`, thin commands, `EventSink` | all moved tests pass, frontend builds |
+| B | 🟢 done 2026-11-23: Idea 1: `tools/piano_link.py`, `fake_piano.py`, `just fake-piano`; `piano_core` tests against it | tests pass |
+| C | 🟢 done 2026-11-23: Board worker + STOP ALL (+ `ALL_NOTES_OFF` in firmware) | worker tests, firmware build, host tests |
 | D | Idea 2: panic decode + console port | real panic text test |
 | E | Idea 3: storage | temp-dir tests |
 | F | Idea 4: takes as `.mid` | write → read back |
@@ -203,6 +203,7 @@ Protocol Lab). Out of scope there: firmware upload (PC does it).
 ## Not checked (⚪)
 
 - Tauri window: still needs the Linux packages (README).
-- `serialport` on a pty: DTR may fail there; the fake test will show it.
+- 🟢 `serialport` on a pty: DTR fails there (ENOTTY), so `open_serial` skips DTR
+  on `/dev/pts/*` only; real ports still need it.
 - Panic text over the console port on the real board.
 - Anything on hardware.

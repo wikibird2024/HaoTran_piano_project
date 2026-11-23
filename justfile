@@ -44,9 +44,17 @@ monitor:
 menuconfig:
     {{idf}} menuconfig
 
-# PC app: protocol tests
+# PC app: library tests (the end-to-end ones start tools/fake_piano.py)
 app-test:
     cd pc-app && cargo test -p piano_protocol -p piano_core
+
+# Python tools: codec vs protocol/test_vectors.json, fake piano
+tools-test:
+    python3 -m unittest discover -s tools
+
+# Fake piano on a pty, linked at /tmp/piano64: connect the app to that port
+fake-piano *args:
+    python3 tools/fake_piano.py --link-path /tmp/piano64 --demo-every-ms 1000 {{args}}
 
 # PC app: run in dev mode
 app-dev:
@@ -57,7 +65,7 @@ app-build:
     cd pc-app && npm run build && npm run tauri build
 
 # All tests that run without hardware
-test: test-host app-test
+test: test-host tools-test app-test
 
 clean:
     rm -rf firmware/build firmware/test_host/build pc-app/target

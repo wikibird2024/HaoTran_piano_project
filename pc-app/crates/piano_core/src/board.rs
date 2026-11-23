@@ -537,12 +537,13 @@ impl Worker {
     async fn open_link(&mut self, target: ConnectTarget) -> JobResult {
         let link = self.connector.open(target.clone()).await?;
         let client = Arc::new(PianoClient::start(link));
+        /* Listen before HELLO: the piano's first log lines follow its reply at once. */
+        let piano_events = client.events();
         let device_info = match tokio::time::timeout(HELLO_TIMEOUT, client.hello()).await {
             Ok(result) => result?,
             Err(_) => return Err(BoardError::Link(LinkError::Timeout)),
         };
         let connection_id = self.shared.connection_id.fetch_add(1, Ordering::SeqCst) + 1;
-        let piano_events = client.events();
         *self.shared.client.lock().unwrap() = Some(client);
         let watchers = self.shared.line_watchers.lock().unwrap().clone();
         for watcher in &watchers {

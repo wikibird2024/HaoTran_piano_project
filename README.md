@@ -11,7 +11,8 @@ Author: Hao Tran
    Docs/       spec.md (start here), protocol.md, pinout.md, keybed-map.md
    firmware/   ESP-IDF v5.5 project (C)
    pc-app/     Tauri 2 desktop app: crates/piano_protocol (pure), crates/piano_core (I/O), src-tauri (thin), Svelte UI
-   protocol/   link protocol test vectors, shared by C and Rust tests
+   protocol/   link protocol test vectors, shared by C, Rust and Python tests
+   tools/      Python tools: link codec, fake piano on a pty
 ```
 
 ## Commands
@@ -21,6 +22,8 @@ Author: Hao Tran
 | Get the AMY synth sources (once) | `just fetch-amy` |
 | Firmware unit tests on the PC | `just test-host` |
 | PC library tests | `just app-test` |
+| Python tools tests | `just tools-test` |
+| Fake piano, no hardware | `just fake-piano` (then connect the app to `/tmp/piano64`; `--panic` adds a panic text) |
 | All tests without hardware | `just test` |
 | Build firmware | `just build` |
 | Flash + log (DevKit "UART" port) | `just run` (port: `PIANO_PORT=/dev/ttyUSB0`) |

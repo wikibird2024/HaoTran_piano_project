@@ -17,3 +17,6 @@ pc-app/src-tauri/gen/
 .cache/
 *.swp
 .DS_Store
+
+# Python
+__pycache__/
