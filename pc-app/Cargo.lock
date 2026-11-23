@@ -2945,8 +2945,7 @@ name = "piano64-app"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "midir",
- "piano_link",
+ "piano_core",
  "serde",
  "serde_json",
  "tauri",
@@ -2956,15 +2955,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "piano_link"
+name = "piano_core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "btleplug",
- "crc32fast",
  "espflash",
  "futures",
- "hex",
+ "midir",
+ "piano_protocol",
  "serde",
  "serde_json",
  "serialport",
@@ -2972,6 +2971,17 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "piano_protocol"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "hex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -18,6 +18,7 @@
   "OTA_FROM_URL": 19,
   "OTA_STATUS": 20,
   "OTA_ABORT": 21,
+  "ALL_NOTES_OFF": 22,
   "REBOOT": 32,
   "REBOOT_TO_BOOTLOADER": 33,
   "ACK": 126,
@@ -30,6 +31,13 @@
    "seq": 1,
    "body_hex": "",
    "wire_hex": "03010105648298e700"
+  },
+  {
+   "name": "all_notes_off",
+   "type": 22,
+   "seq": 2,
+   "body_hex": "",
+   "wire_hex": "031602055264dcd500"
   },
   {
    "name": "ack",

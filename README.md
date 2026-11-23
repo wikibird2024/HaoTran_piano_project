@@ -10,7 +10,7 @@ Author: Hao Tran
  Piano/
    Docs/       spec.md (start here), protocol.md, pinout.md, keybed-map.md
    firmware/   ESP-IDF v5.5 project (C)
-   pc-app/     Tauri 2 desktop app: piano_link (Rust library) + Svelte UI
+   pc-app/     Tauri 2 desktop app: crates/piano_protocol (pure), crates/piano_core (I/O), src-tauri (thin), Svelte UI
    protocol/   link protocol test vectors, shared by C and Rust tests
 ```
 

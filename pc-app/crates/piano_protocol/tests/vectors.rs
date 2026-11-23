@@ -1,11 +1,11 @@
 //! The same byte-exact vectors the firmware host tests use.
 
-use piano_link::codec::{cobs_decode, cobs_encode, crc32, encode_frame, Decoder};
-use piano_link::protocol::COMMANDS;
+use piano_protocol::codec::{cobs_decode, cobs_encode, crc32, encode_frame, Decoder};
+use piano_protocol::protocol::COMMANDS;
 use serde_json::Value;
 
 fn vectors() -> Value {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../protocol/test_vectors.json");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../protocol/test_vectors.json");
     serde_json::from_str(&std::fs::read_to_string(path).expect("protocol/test_vectors.json")).unwrap()
 }
 

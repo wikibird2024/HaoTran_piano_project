@@ -483,6 +483,7 @@ void app_main(void)
         .write_device_info = write_device_info,
         .write_stats       = write_stats,
         .can_update        = can_update,
+        .all_notes_off     = post_all_notes_off,
         .before_update     = before_update,
         .before_restart    = before_restart,
     };

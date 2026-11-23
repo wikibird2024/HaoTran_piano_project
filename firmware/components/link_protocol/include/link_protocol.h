@@ -24,7 +24,7 @@
 #define LINK_PROTOCOL_OTA_WINDOW_FRAMES 4U    /* PC may send this many OTA_DATA frames before an ACK */
 #define LINK_PROTOCOL_OTA_CHUNK_BYTES   1000U /* data bytes per OTA_DATA frame */
 
-/* Same names in the PC app (pc-app/piano_link/src/protocol.rs). */
+/* Same names in the PC app (pc-app/crates/piano_protocol/src/protocol.rs). */
 typedef enum {
     PROTO_CMD_HELLO                = 0x01, /* PC -> piano, reply DEVICE_INFO */
     PROTO_CMD_DEVICE_INFO          = 0x02, /* piano -> PC, JSON */
@@ -43,6 +43,7 @@ typedef enum {
     PROTO_CMD_OTA_FROM_URL         = 0x13, /* PC -> piano, URL text, reply ACK, then OTA_STATUS */
     PROTO_CMD_OTA_STATUS           = 0x14, /* piano -> PC, JSON */
     PROTO_CMD_OTA_ABORT            = 0x15, /* PC -> piano, empty, reply ACK */
+    PROTO_CMD_ALL_NOTES_OFF        = 0x16, /* PC -> piano, empty, reply ACK: STOP ALL silences the piano */
     PROTO_CMD_REBOOT               = 0x20, /* PC -> piano, reply ACK, then restart */
     PROTO_CMD_REBOOT_TO_BOOTLOADER = 0x21, /* PC -> piano, reply ACK, then ROM download mode */
     PROTO_CMD_ACK                  = 0x7E, /* reply, same seq as the request */

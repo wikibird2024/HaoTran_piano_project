@@ -1,0 +1,16 @@
+[package]
+name = "piano_protocol"
+description = "Piano64 pure formats: link frames, panic text, MIDI files, settings fields. No I/O."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+crc32fast = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+hex = "0.4"

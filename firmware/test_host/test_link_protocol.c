@@ -125,9 +125,10 @@ static void test_command_numbers_match_vectors(void)
     TEST_ASSERT_EQUAL(PROTO_CMD_HELLO, cJSON_GetObjectItem(commands, "HELLO")->valueint);
     TEST_ASSERT_EQUAL(PROTO_CMD_OTA_DATA, cJSON_GetObjectItem(commands, "OTA_DATA")->valueint);
     TEST_ASSERT_EQUAL(PROTO_CMD_OTA_ABORT, cJSON_GetObjectItem(commands, "OTA_ABORT")->valueint);
+    TEST_ASSERT_EQUAL(PROTO_CMD_ALL_NOTES_OFF, cJSON_GetObjectItem(commands, "ALL_NOTES_OFF")->valueint);
     TEST_ASSERT_EQUAL(PROTO_CMD_REBOOT_TO_BOOTLOADER, cJSON_GetObjectItem(commands, "REBOOT_TO_BOOTLOADER")->valueint);
     TEST_ASSERT_EQUAL(PROTO_CMD_NACK, cJSON_GetObjectItem(commands, "NACK")->valueint);
-    TEST_ASSERT_EQUAL(21, cJSON_GetArraySize(commands));
+    TEST_ASSERT_EQUAL(22, cJSON_GetArraySize(commands));
 }
 
 static void test_bad_crc_is_counted_and_dropped(void)

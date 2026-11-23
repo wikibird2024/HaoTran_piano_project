@@ -24,13 +24,15 @@ pub const PROTO_CMD_OTA_END: u8 = 0x12;
 pub const PROTO_CMD_OTA_FROM_URL: u8 = 0x13;
 pub const PROTO_CMD_OTA_STATUS: u8 = 0x14;
 pub const PROTO_CMD_OTA_ABORT: u8 = 0x15;
+/// STOP ALL: the piano ends every sounding note (keys, pedal, MIDI in).
+pub const PROTO_CMD_ALL_NOTES_OFF: u8 = 0x16;
 pub const PROTO_CMD_REBOOT: u8 = 0x20;
 pub const PROTO_CMD_REBOOT_TO_BOOTLOADER: u8 = 0x21;
 pub const PROTO_CMD_ACK: u8 = 0x7E;
 pub const PROTO_CMD_NACK: u8 = 0x7F;
 
 /// Every command with its name, for logs and the vector test.
-pub const COMMANDS: [(&str, u8); 21] = [
+pub const COMMANDS: [(&str, u8); 22] = [
     ("HELLO", PROTO_CMD_HELLO),
     ("DEVICE_INFO", PROTO_CMD_DEVICE_INFO),
     ("LOG", PROTO_CMD_LOG),
@@ -48,6 +50,7 @@ pub const COMMANDS: [(&str, u8); 21] = [
     ("OTA_FROM_URL", PROTO_CMD_OTA_FROM_URL),
     ("OTA_STATUS", PROTO_CMD_OTA_STATUS),
     ("OTA_ABORT", PROTO_CMD_OTA_ABORT),
+    ("ALL_NOTES_OFF", PROTO_CMD_ALL_NOTES_OFF),
     ("REBOOT", PROTO_CMD_REBOOT),
     ("REBOOT_TO_BOOTLOADER", PROTO_CMD_REBOOT_TO_BOOTLOADER),
     ("ACK", PROTO_CMD_ACK),

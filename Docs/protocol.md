@@ -8,7 +8,7 @@ The PC app talks to the piano with this protocol over **USB serial (CDC)** or
 | Code | Where |
 |---|---|
 | Firmware | `firmware/components/link_protocol`, handlers in `firmware/main/link_service.c` |
-| PC | `pc-app/piano_link/src/{protocol,codec,client,ota}.rs` |
+| PC | `pc-app/crates/piano_protocol/src/{protocol,codec}.rs`, `pc-app/crates/piano_core/src/{client,ota}.rs` |
 | Byte-exact examples | `protocol/test_vectors.json`, made by `protocol/make_test_vectors.py` (zlib CRC, its own COBS); both sides test against it |
 
 ## 1. Frame
@@ -56,6 +56,7 @@ The piano answers commands only after HELLO on that transport (else NACK
 | `PROTO_CMD_OTA_FROM_URL` | 0x13 | PC -> piano | URL text (empty = saved one) | ACK, then OTA_STATUS |
 | `PROTO_CMD_OTA_STATUS` | 0x14 | both | - / JSON | OTA_STATUS |
 | `PROTO_CMD_OTA_ABORT` | 0x15 | PC -> piano | - | ACK |
+| `PROTO_CMD_ALL_NOTES_OFF` | 0x16 | PC -> piano | - | ACK (keys, pedal and MIDI-in notes end; STOP ALL) |
 | `PROTO_CMD_REBOOT` | 0x20 | PC -> piano | - | ACK, then restart |
 | `PROTO_CMD_REBOOT_TO_BOOTLOADER` | 0x21 | PC -> piano | - | ACK, then ROM download mode |
 | `PROTO_CMD_ACK` | 0x7E | piano -> PC | - | - |

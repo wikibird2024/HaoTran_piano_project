@@ -92,8 +92,8 @@
       rescuePorts = ports;
       rescuePort = ports.find((port) => port.is_uart_bridge)?.path ?? ports[0]?.path ?? "";
     });
-    const stopOta = onEvent<OtaProgress>("ota-progress", (progress) => (uploadProgress = progress));
-    const stopRescue = onEvent<RescueProgress>("rescue-progress", (progress) => (rescueProgress = progress));
+    const stopOta = onEvent("ota:progress", (progress) => (uploadProgress = progress));
+    const stopRescue = onEvent("rescue:progress", (progress) => (rescueProgress = progress));
     return () => {
       stopOta.then((unlisten) => unlisten());
       stopRescue.then((unlisten) => unlisten());

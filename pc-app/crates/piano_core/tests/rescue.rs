@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use piano_link::rescue::{load_flasher_args, merged_image_part};
+use piano_core::rescue::{load_flasher_args, load_parts, merged_image_part};
 
 fn temp_folder(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("piano_link_{name}_{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("piano_core_{name}_{}", std::process::id()));
     std::fs::create_dir_all(folder.join("bootloader")).unwrap();
     folder
 }
@@ -47,4 +47,16 @@ fn real_firmware_build_is_readable_when_present() {
 fn merged_image_needs_the_magic_byte() {
     assert!(merged_image_part(vec![0u8; 10]).is_err());
     assert_eq!(merged_image_part(vec![0xE9, 0]).unwrap()[0].address, 0);
+}
+
+#[test]
+fn load_parts_picks_the_reader_by_file_type() {
+    let folder = temp_folder("pick");
+    std::fs::write(folder.join("bootloader/bootloader.bin"), [0xE9]).unwrap();
+    std::fs::write(folder.join("flasher_args.json"), r#"{"flash_files": {"0x0": "bootloader/bootloader.bin"}}"#).unwrap();
+    std::fs::write(folder.join("merged.bin"), [0xE9, 7, 7]).unwrap();
+    assert_eq!(load_parts(&folder.join("flasher_args.json")).unwrap()[0].bytes, vec![0xE9]);
+    assert_eq!(load_parts(&folder.join("merged.bin")).unwrap()[0].bytes, vec![0xE9, 7, 7]);
+    assert!(load_parts(&folder.join("missing.bin")).is_err());
+    std::fs::remove_dir_all(folder).unwrap();
 }

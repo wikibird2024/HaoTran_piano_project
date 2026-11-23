@@ -44,7 +44,7 @@
 
   $effect(() => {
     loadInputs();
-    const stop = onEvent<MidiMessage>("midi-message", (message) => {
+    const stop = onEvent("midi:message", (message) => {
       midiLines.unshift(describeMidi(message.bytes));
       if (midiLines.length > MIDI_LINES_MAX) midiLines.length = MIDI_LINES_MAX;
     });

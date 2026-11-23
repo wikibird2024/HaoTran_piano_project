@@ -46,7 +46,7 @@ menuconfig:
 
 # PC app: protocol tests
 app-test:
-    cd pc-app && cargo test -p piano_link
+    cd pc-app && cargo test -p piano_protocol -p piano_core
 
 # PC app: run in dev mode
 app-dev:

@@ -13,8 +13,8 @@ use sha2::{Digest, Sha256};
 use tokio::sync::oneshot;
 
 use crate::client::{LinkError, PianoClient};
-use crate::codec::Frame;
-use crate::protocol::*;
+use piano_protocol::codec::Frame;
+use piano_protocol::protocol::*;
 
 const ESP_IMAGE_MAGIC: u8 = 0xE9;
 

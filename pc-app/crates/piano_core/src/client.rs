@@ -1,15 +1,15 @@
 //! Requests with replies over one transport, plus events from the piano.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
-use crate::codec::{encode_frame, Decoder, Frame};
-use crate::protocol::*;
+use piano_protocol::codec::{encode_frame, Decoder, Frame};
+use piano_protocol::protocol::*;
 use crate::transport::{TransportKind, TransportLink};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -35,7 +35,7 @@ pub enum LinkError {
     #[error("bad reply: {0}")]
     BadReply(String),
     #[error(transparent)]
-    Codec(#[from] crate::codec::CodecError),
+    Codec(#[from] piano_protocol::codec::CodecError),
 }
 
 type Pending = Arc<Mutex<HashMap<u16, oneshot::Sender<Frame>>>>;
@@ -44,8 +44,12 @@ pub struct PianoClient {
     kind: TransportKind,
     to_piano: mpsc::Sender<Vec<u8>>,
     pending: Pending,
+    is_link_closed: Arc<AtomicBool>,
     next_seq: AtomicU16,
     events: broadcast::Sender<PianoEvent>,
+    /// Dropped with the client: the reader task then lets go of the
+    /// transport, so the serial port really closes.
+    _shutdown: oneshot::Sender<()>,
 }
 
 impl PianoClient {
@@ -55,23 +59,50 @@ impl PianoClient {
         let (events, _) = broadcast::channel(EVENT_DEPTH);
         let reader_pending = pending.clone();
         let reader_events = events.clone();
+        let is_link_closed = Arc::new(AtomicBool::new(false));
+        let reader_is_link_closed = is_link_closed.clone();
         let mut from_piano = link.from_piano;
+        let (shutdown, mut shutdown_requested) = oneshot::channel::<()>();
 
         tokio::spawn(async move {
             let mut decoder = Decoder::new();
-            while let Some(bytes) = from_piano.recv().await {
+            loop {
+                let bytes = tokio::select! {
+                    received = from_piano.recv() => match received {
+                        Some(bytes) => bytes,
+                        None => break, /* unplugged or the link closed */
+                    },
+                    _ = &mut shutdown_requested => break, /* client dropped */
+                };
                 for frame in decoder.push_bytes(&bytes) {
                     dispatch(frame, &reader_pending, &reader_events);
                 }
             }
+            drop(from_piano); /* the serial reader thread sees this and closes the port */
+            /* Set before the waiting requests fail, so a caller that sees
+             * `Closed` also sees `is_link_closed()`. */
+            reader_is_link_closed.store(true, Ordering::SeqCst);
             reader_pending.lock().unwrap().clear(); /* waiting requests now get Closed */
             let _ = reader_events.send(PianoEvent::Disconnected);
         });
-        Self { kind: link.kind, to_piano: link.to_piano, pending, next_seq: AtomicU16::new(1), events }
+        Self {
+            kind: link.kind,
+            to_piano: link.to_piano,
+            pending,
+            is_link_closed,
+            next_seq: AtomicU16::new(1),
+            events,
+            _shutdown: shutdown,
+        }
     }
 
     pub fn kind(&self) -> TransportKind {
         self.kind
+    }
+
+    /// True once the link has ended (unplugged, closed, or the reader stopped).
+    pub fn is_link_closed(&self) -> bool {
+        self.is_link_closed.load(Ordering::SeqCst)
     }
 
     pub fn events(&self) -> broadcast::Receiver<PianoEvent> {
@@ -164,6 +195,11 @@ impl PianoClient {
     /// An empty URL means the one saved in the settings.
     pub async fn update_from_url(&self, url: &str) -> Result<(), LinkError> {
         self.request(PROTO_CMD_OTA_FROM_URL, url.as_bytes(), DEFAULT_TIMEOUT).await.map(|_| ())
+    }
+
+    /// Every sounding note on the piano ends (keys, pedal, MIDI in).
+    pub async fn all_notes_off(&self, timeout: Duration) -> Result<(), LinkError> {
+        self.request(PROTO_CMD_ALL_NOTES_OFF, &[], timeout).await.map(|_| ())
     }
 
     pub async fn abort_update(&self) -> Result<(), LinkError> {

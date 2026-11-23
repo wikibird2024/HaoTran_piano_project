@@ -62,7 +62,7 @@ Rules:
 | - | `piano_core::midi` | moved out of `src-tauri/lib.rs`: monitor + take recorder (idea 4) |
 | - | `piano_core::backtrace` | new (idea 2): addr2line on the firmware ELF |
 | - | `piano_core::events` | new: `EventSink`, event names, payload structs |
-| `src-tauri/src/lib.rs` (234 lines, logic inside) | `src-tauri/src/{lib, app_state, commands/*}.rs` | logic moves to piano_core |
+| `src-tauri/src/lib.rs` (234 lines, logic inside) | `src-tauri/src/{lib, commands}.rs` | 🟢 done: logic in piano_core, each command one job |
 
 Tests move with their code: `tests/vectors.rs` → piano_protocol,
 `tests/{ota,rescue}.rs` → piano_core.

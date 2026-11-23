@@ -1,4 +1,4 @@
-// Typed calls into the Rust side (src-tauri/src/lib.rs). Tauri wants
+// Typed calls into the Rust side (src-tauri/src/commands.rs). Tauri wants
 // camelCase argument names here for the snake_case Rust parameters.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -12,11 +12,21 @@ export type RescueProgress = { done_bytes: number; total_bytes: number };
 export type MidiMessage = { time_us: number; bytes: number[] };
 export type Json = Record<string, unknown>;
 
-export type PianoEvent =
-  | { kind: "Log"; data: string }
-  | { kind: "Key"; data: KeyEvent }
-  | { kind: "OtaStatus"; data: OtaStatus }
-  | { kind: "Disconnected" };
+// Mirrors piano_core::board (BoardStatus, StopReport).
+export type BoardState = "disconnected" | "connecting" | "connected" | "busy" | "updating" | "reconnecting";
+export type BoardStatus = {
+  state: BoardState;
+  target: { kind: "serial" | "ble"; address: string } | null;
+  device_info: Json | null;
+  job_name: string | null;
+  error_text: string | null;
+};
+export type StopReport = {
+  outcome: "confirmed" | "notes_released_only" | "not_connected" | "no_reply";
+  dropped_job_count: number;
+  released_note_count: number;
+  text: string;
+};
 
 export const api = {
   listSerialPorts: () => invoke<SerialPortEntry[]>("list_serial_ports"),
@@ -24,6 +34,8 @@ export const api = {
   connectSerial: (path: string) => invoke<Json>("connect_serial", { path }),
   connectBle: (address: string) => invoke<Json>("connect_ble", { address }),
   disconnect: () => invoke<void>("disconnect"),
+  boardState: () => invoke<BoardStatus>("board_state"),
+  stopAll: () => invoke<StopReport>("stop_all"),
   getSettings: () => invoke<Json>("get_settings"),
   setSettings: (change: Json) => invoke<Json>("set_settings", { change }),
   getStats: () => invoke<Json>("get_stats"),
@@ -39,12 +51,22 @@ export const api = {
   closeMidiInput: () => invoke<void>("close_midi_input"),
 };
 
-export function onPianoEvent(handler: (event: PianoEvent) => void): Promise<UnlistenFn> {
-  return listen<PianoEvent>("piano-event", (message) => handler(message.payload));
-}
+// Event names: the same constants as piano_core::events.
+export type EventPayloads = {
+  "board:state": BoardStatus;
+  "board:log": { lines: string[] };
+  "board:key": KeyEvent;
+  "board:ota-status": OtaStatus;
+  "ota:progress": OtaProgress;
+  "rescue:progress": RescueProgress;
+  "midi:message": MidiMessage;
+};
 
-export function onEvent<T>(name: "ota-progress" | "rescue-progress" | "midi-message", handler: (payload: T) => void): Promise<UnlistenFn> {
-  return listen<T>(name, (message) => handler(message.payload));
+export function onEvent<Name extends keyof EventPayloads>(
+  name: Name,
+  handler: (payload: EventPayloads[Name]) => void,
+): Promise<UnlistenFn> {
+  return listen<EventPayloads[Name]>(name, (message) => handler(message.payload));
 }
 
 export function errorText(error: unknown): string {

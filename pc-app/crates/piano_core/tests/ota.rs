@@ -3,11 +3,11 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use piano_link::codec::{encode_frame, Decoder};
-use piano_link::ota::{upload_firmware, OtaError, OtaOptions};
-use piano_link::protocol::*;
-use piano_link::transport::{TransportKind, TransportLink};
-use piano_link::{LinkError, PianoClient};
+use piano_protocol::codec::{encode_frame, Decoder};
+use piano_core::ota::{upload_firmware, OtaError, OtaOptions};
+use piano_protocol::protocol::*;
+use piano_core::transport::{TransportKind, TransportLink};
+use piano_core::{LinkError, PianoClient};
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 

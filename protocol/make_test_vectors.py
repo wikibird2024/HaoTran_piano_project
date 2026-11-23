@@ -14,7 +14,7 @@ PROTO_CMD = {
     "GET_SETTINGS": 0x05, "SETTINGS": 0x06, "SET_SETTINGS": 0x07, "PLAY_NOTE": 0x08,
     "GET_STATS": 0x09, "STATS": 0x0A, "WIFI_SET": 0x0B,
     "OTA_BEGIN": 0x10, "OTA_DATA": 0x11, "OTA_END": 0x12, "OTA_FROM_URL": 0x13,
-    "OTA_STATUS": 0x14, "OTA_ABORT": 0x15,
+    "OTA_STATUS": 0x14, "OTA_ABORT": 0x15, "ALL_NOTES_OFF": 0x16,
     "REBOOT": 0x20, "REBOOT_TO_BOOTLOADER": 0x21, "ACK": 0x7E, "NACK": 0x7F,
 }
 
@@ -51,6 +51,7 @@ def main() -> None:
     pattern_1024 = bytes((i * 7 + 1) % 256 for i in range(1024))
     frame_cases = [
         ("hello", "HELLO", 1, b""),
+        ("all_notes_off", "ALL_NOTES_OFF", 2, b""),
         ("ack", "ACK", 0x1234, b""),
         ("key_event", "KEY_EVENT", 0, bytes([5, 1, 100, 41])),
         ("set_settings", "SET_SETTINGS", 7, b'{"octave_shift":1}'),

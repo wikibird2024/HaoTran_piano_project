@@ -371,6 +371,12 @@ static void handle_frame(link_transport_t transport, const link_frame_t *frame)
             Ota_Abort(ota_source_for(transport));
             send_ack(transport, frame->seq);
             break;
+        case PROTO_CMD_ALL_NOTES_OFF:
+            if (s_config.all_notes_off != NULL) {
+                s_config.all_notes_off();
+            }
+            send_ack(transport, frame->seq);
+            break;
         case PROTO_CMD_OTA_FROM_URL:
             handle_ota_from_url(transport, frame);
             break;

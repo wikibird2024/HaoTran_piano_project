@@ -27,6 +27,7 @@ typedef struct {
     /* False (with a reason) when an update must not start, e.g. low battery. */
     bool (*can_update)(char *reason, size_t reason_size);
     void (*before_update)(void); /* notes off, amp off */
+    void (*all_notes_off)(void); /* PROTO_CMD_ALL_NOTES_OFF: keys, pedal and MIDI-in notes */
     void (*before_restart)(void);
 } link_service_config_t;
 

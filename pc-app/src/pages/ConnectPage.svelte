@@ -29,9 +29,6 @@
     errorMessage = "";
     try {
       piano.deviceInfo = transport === "usb" ? await api.connectSerial(target) : await api.connectBle(target);
-      piano.settings = await api.getSettings();
-      piano.isConnected = true;
-      piano.transport = transport;
       addLog(`connected over ${transport.toUpperCase()} to ${String(piano.deviceInfo.name)}`);
     } catch (error) {
       errorMessage = errorText(error);

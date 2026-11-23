@@ -1,5 +1,5 @@
 // State shared by all pages, filled by piano events.
-import type { Json, KeyEvent, OtaStatus } from "./api";
+import { api, type BoardStatus, type Json, type KeyEvent, type OtaStatus } from "./api";
 
 export const KEY_COUNT = 64;
 const LOG_LINES_MAX = 2000;
@@ -10,6 +10,7 @@ export type KeyHistoryItem = KeyEvent & { time: string };
 
 export const piano = $state({
   isConnected: false,
+  board: null as BoardStatus | null,
   transport: "" as "" | "usb" | "ble",
   deviceInfo: null as Json | null,
   settings: null as Json | null,
@@ -35,6 +36,30 @@ export function addKey(event: KeyEvent): void {
   piano.keyHistory.unshift({ ...event, time: clockText() });
   if (piano.keyHistory.length > KEY_HISTORY_MAX) {
     piano.keyHistory.length = KEY_HISTORY_MAX;
+  }
+}
+
+const LINK_UP_STATES = ["connected", "busy", "updating"];
+
+/** Follows the board worker: it owns the link, so its state is the truth. */
+export function applyBoardStatus(status: BoardStatus): void {
+  const previous = piano.board;
+  piano.board = status;
+  if (status.error_text && status.error_text !== previous?.error_text) {
+    addLog(status.error_text);
+  }
+  if (LINK_UP_STATES.includes(status.state)) {
+    const isNewLink = !piano.isConnected;
+    piano.isConnected = true;
+    piano.transport = status.target?.kind === "ble" ? "ble" : "usb";
+    piano.deviceInfo = status.device_info;
+    if (isNewLink) {
+      /* Also after an automatic reconnect: the pages need the settings. */
+      api.getSettings().then((settings) => (piano.settings = settings), (error) => addLog(`read settings: ${error}`));
+    }
+  } else if (piano.isConnected) {
+    addLog(status.state === "reconnecting" ? "link lost, trying again" : "link closed");
+    forgetDevice();
   }
 }
 

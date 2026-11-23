@@ -75,6 +75,16 @@ pub fn merged_image_part(merged_image: Vec<u8>) -> Result<Vec<FlashPart>> {
     Ok(vec![FlashPart { address: MERGED_IMAGE_ADDRESS, bytes: merged_image }])
 }
 
+/// Picks the reader by file type: `.json` = flasher_args.json, anything else = merged image.
+pub fn load_parts(path: &Path) -> Result<Vec<FlashPart>> {
+    if path.extension().is_some_and(|extension| extension == "json") {
+        load_flasher_args(path)
+    } else {
+        let bytes = std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+        merged_image_part(bytes)
+    }
+}
+
 /// Writes the parts. on_progress gets (done bytes, total bytes) of the part being written.
 pub fn flash_parts(port_path: &str, parts: &[FlashPart], on_progress: &mut dyn FnMut(usize, usize)) -> Result<()> {
     let usb_info = serialport::available_ports()?

@@ -15,8 +15,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 anyhow = "1"
-midir = "0.10"
-piano_link = { path = "../piano_link" }
+piano_core = { path = "../crates/piano_core", features = ["midi-input"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }

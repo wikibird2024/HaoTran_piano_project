@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onPianoEvent } from "./lib/api";
-  import { piano, addKey, addLog, forgetDevice } from "./lib/piano.svelte";
+  import { api, errorText, onEvent } from "./lib/api";
+  import { piano, addKey, addLog, applyBoardStatus } from "./lib/piano.svelte";
   import ConnectPage from "./pages/ConnectPage.svelte";
   import FirmwarePage from "./pages/FirmwarePage.svelte";
   import LivePage from "./pages/LivePage.svelte";
@@ -19,18 +19,29 @@
   let pageName = $state("Connect");
   const Current = $derived(PAGES.find((entry) => entry.name === pageName)?.page ?? ConnectPage);
 
+  let stopText = $state("");
+
+  /* STOP ALL skips the job queue. It needs a working link: it is not a power switch. */
+  async function stopAll() {
+    try {
+      const report = await api.stopAll();
+      stopText = report.text;
+    } catch (error) {
+      stopText = errorText(error);
+    }
+    addLog(`STOP ALL: ${stopText}`);
+  }
+
   $effect(() => {
-    const stop = onPianoEvent((event) => {
-      if (event.kind === "Log") addLog(event.data);
-      else if (event.kind === "Key") addKey(event.data);
-      else if (event.kind === "OtaStatus") piano.otaStatus = event.data;
-      else if (event.kind === "Disconnected") {
-        addLog("link closed");
-        forgetDevice();
-      }
-    });
+    const stops = [
+      onEvent("board:state", applyBoardStatus),
+      onEvent("board:log", (batch) => batch.lines.forEach(addLog)),
+      onEvent("board:key", addKey),
+      onEvent("board:ota-status", (status) => (piano.otaStatus = status)),
+    ];
+    api.boardState().then(applyBoardStatus);
     return () => {
-      stop.then((unlisten) => unlisten());
+      stops.forEach((stop) => stop.then((unlisten) => unlisten()));
     };
   });
 </script>
@@ -43,9 +54,15 @@
     {/each}
   </nav>
   <span class="status">
-    {#if piano.isConnected}🟢 {String(piano.deviceInfo?.name ?? "")} over {piano.transport.toUpperCase()}{:else}⚪ not connected{/if}
+    {#if piano.isConnected}🟢 {String(piano.deviceInfo?.name ?? "")} over {piano.transport.toUpperCase()}
+      {#if piano.board?.job_name}· {piano.board.job_name}…{/if}
+    {:else if piano.board?.state === "reconnecting"}🟡 link lost, trying again
+    {:else if piano.board?.state === "connecting"}🟡 connecting
+    {:else}⚪ not connected{/if}
   </span>
+  <button class="stop" title="Cancels the running job, drops the queue, stops an update and silences the piano. Needs a working link: it is not a power switch." onclick={stopAll}>STOP ALL</button>
 </header>
+{#if stopText}<div class="stop-text">{stopText} <button onclick={() => (stopText = "")}>OK</button></div>{/if}
 <main>
   <Current />
 </main>
@@ -56,5 +73,7 @@
   nav button { border-color: transparent; background: transparent; }
   nav button.active { background: var(--panel-raised); border-color: var(--line); color: var(--accent); }
   .status { color: var(--dim); }
+  .stop { background: #b3261e; border-color: #b3261e; color: #fff; font-weight: bold; }
+  .stop-text { padding: 8px 16px; background: var(--panel-raised); border-bottom: 1px solid var(--line); }
   main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 </style>

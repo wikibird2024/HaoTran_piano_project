@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["piano_link", "src-tauri"]
+members = ["crates/piano_protocol", "crates/piano_core", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
