@@ -114,7 +114,7 @@ folder there; nothing changes in the NAS repo).
    logs/      2026-11-21_204512_<device>.log    one per connection, 20 MB then a new file
    crashes/   2026-11-21_204833_<device>.txt    panic text + decoded backtrace
    takes/     2026-11-21_210002.mid             USB MIDI recordings
-   bench/     2026-11-21_211500_<device>.xml    JUnit report + .txt summary
+   bench/     20261121_211500.json + .xml       bench report + JUnit (tools/bench.py)
 ```
 
 | Rule | Why |
@@ -181,7 +181,8 @@ Commands keep today's names (`connect_serial`, `get_settings`, …) plus
 |---|---|---|
 | `piano_link.py` | codec + frame reader (own code, stdlib) | `test_piano_link.py` vs `protocol/test_vectors.json` |
 | `fake_piano.py` | the piano on a pty: HELLO, settings, stats, notes, OTA, logs, keys, `--panic` | `piano_core` tests run against it |
-| `bench/run_bench.py` | M1–M7 steps, JUnit report (pattern from hvtt) | runs against the fake piano |
+| `piano_port.py` | link client: request/reply by seq, key events, logs | `test_bench.py` (vs the fake) |
+| `bench.py` | 🟢 M1–M7 steps, ALL_NOTES_OFF at the end, JSON + JUnit report (pattern from hvtt) | `test_bench.py`: pure checks + a run against the fake piano |
 | `ota_server/serve.py` | home HTTPS server for OTA_FROM_URL (idea 7) | curl + firmware client test |
 
 The vector generator `protocol/make_test_vectors.py` stays separate: it is
@@ -207,7 +208,7 @@ Protocol Lab). Out of scope there: firmware upload (PC does it).
 | D | 🟢 done 2026-11-23: Idea 2: panic decode + console port | real panic text test |
 | E | Idea 3: storage | temp-dir tests |
 | F | Idea 4: takes as `.mid` | write → read back |
-| G | Idea 5: bench runner | runs against the fake, JUnit valid |
+| G | 🟢 done 2026-11-23: Idea 5: bench runner (`just bench`) | runs against the fake, JUnit valid |
 | H | Idea 6: Flutter app | `flutter test` |
 | I | Idea 7: home OTA server + firmware CA option | server test, firmware build |
 

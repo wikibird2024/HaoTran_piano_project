@@ -53,6 +53,10 @@ tools-test:
     python3 -m unittest discover -s tools
 
 # Fake piano on a pty, linked at /tmp/piano64: connect the app to that port
+# Bench checks M1-M7 on the real piano (or the fake); report in ~/Piano64/bench
+bench *args:
+    python3 tools/bench.py {{args}}
+
 fake-piano *args:
     python3 tools/fake_piano.py --link-path /tmp/piano64 --console-path /tmp/piano64-console --demo-every-ms 1000 {{args}}
 
