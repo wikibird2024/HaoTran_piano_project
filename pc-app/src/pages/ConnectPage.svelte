@@ -7,6 +7,8 @@
   let isBusy = $state(false);
   let isScanning = $state(false);
   let errorMessage = $state("");
+  /* For ports the list cannot see, e.g. the fake piano (`just fake-piano`). */
+  let otherPortPath = $state("/tmp/piano64");
 
   async function refreshPorts() {
     serialPorts = await api.listSerialPorts();
@@ -78,6 +80,11 @@
         {/each}
       </tbody>
     </table>
+    <div class="row" style="margin-top: 8px">
+      <span class="dim">Other port path:</span>
+      <input class="mono" bind:value={otherPortPath} />
+      <button disabled={isBusy || !otherPortPath} onclick={() => connect("usb", otherPortPath)}>Connect</button>
+    </div>
   </div>
 
   <div class="panel">

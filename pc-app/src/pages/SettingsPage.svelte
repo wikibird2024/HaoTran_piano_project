@@ -34,9 +34,11 @@
     for (const field of changedFields) {
       change[field.name] = field.kind === "number" ? Number(draft[field.name]) : draft[field.name];
     }
+    /* Named before the await: once the piano answers, nothing differs any more. */
+    const changedNames = Object.keys(change);
     try {
       piano.settings = await api.setSettings(change);
-      show(`Saved ${changedFields.length === 0 ? "nothing (no change)" : Object.keys(change).join(", ")}.`, false);
+      show(`Saved ${changedNames.length === 0 ? "nothing (no change)" : changedNames.join(", ")}.`, false);
     } catch (error) {
       show(errorText(error), true);
     }

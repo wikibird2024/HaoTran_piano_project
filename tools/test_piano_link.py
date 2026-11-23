@@ -56,7 +56,12 @@ class FrameReaderTests(unittest.TestCase):
         reader = piano_link.FrameReader()
         frames = reader.push(bytes(wire) + good)
         self.assertEqual([frame.name for frame in frames], ["ALL_NOTES_OFF"])
-        self.assertEqual(reader.bad_frame_count, 1)
+        self.assertEqual((reader.crc_error_count, reader.framing_error_count), (1, 0))
+
+    def test_broken_cobs_is_a_framing_error(self):
+        reader = piano_link.FrameReader()
+        self.assertEqual(reader.push(b"\x09\x01\x02\x00"), [])
+        self.assertEqual((reader.crc_error_count, reader.framing_error_count), (0, 1))
 
     def test_lone_zero_is_a_resync(self):
         reader = piano_link.FrameReader()

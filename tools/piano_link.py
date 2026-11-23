@@ -20,6 +20,7 @@ HEADER_BYTES = 3  # type + seq
 CRC_BYTES = 4
 OTA_CHUNK_BYTES = 1000
 OTA_WINDOW_FRAMES = 4
+BAD_CRC_TEXT = "bad CRC"
 
 COMMANDS = {
     "HELLO": 0x01, "DEVICE_INFO": 0x02, "LOG": 0x03, "KEY_EVENT": 0x04,
@@ -116,7 +117,7 @@ def decode_frame(encoded: bytes) -> Frame:
         raise CodecError("frame too long")
     (expected_crc,) = struct.unpack("<I", raw[-CRC_BYTES:])
     if crc32(raw[:-CRC_BYTES]) != expected_crc:
-        raise CodecError("bad CRC")
+        raise CodecError(BAD_CRC_TEXT)
     frame_type, seq = struct.unpack("<BH", raw[:HEADER_BYTES])
     return Frame(frame_type, seq, raw[HEADER_BYTES:-CRC_BYTES])
 
@@ -132,7 +133,16 @@ class FrameReader:
 
     def __init__(self) -> None:
         self._pending = bytearray()
-        self.bad_frame_count = 0
+        self.crc_error_count = 0
+        self.framing_error_count = 0  # broken COBS, too short or too long
+
+    @property
+    def bad_frame_count(self) -> int:
+        return self.crc_error_count + self.framing_error_count
+
+    def drop_partial_frame(self) -> None:
+        """The link ended: bytes of an unfinished frame belong to nobody."""
+        self._pending.clear()
 
     def push(self, data: bytes) -> list[Frame]:
         frames = []
@@ -143,11 +153,14 @@ class FrameReader:
             if self._pending:  # a lone 0x00 is a resync
                 try:
                     frames.append(decode_frame(bytes(self._pending)))
-                except CodecError:
-                    self.bad_frame_count += 1
+                except CodecError as error:
+                    if str(error) == BAD_CRC_TEXT:
+                        self.crc_error_count += 1
+                    else:
+                        self.framing_error_count += 1
                 self._pending.clear()
         if len(self._pending) > self.MAX_ENCODED_BYTES:
-            self.bad_frame_count += 1
+            self.framing_error_count += 1
             self._pending.clear()
         return frames
 

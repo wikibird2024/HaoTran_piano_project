@@ -2,7 +2,7 @@
 """Fake Piano64 on a pty: the PC app and its tests talk to it like to the
 real piano over USB serial, without hardware.
 
-    python3 tools/fake_piano.py              # prints FAKE_PIANO_PORT=/dev/pts/N
+    python3 tools/fake_piano.py              # prints FAKE_PIANO_PORT=<symlink to the pty>
     python3 tools/fake_piano.py --demo-every-ms 500 --panic
 
 It answers like the firmware (Docs/protocol.md): HELLO first, settings with
@@ -19,6 +19,7 @@ import os
 import select
 import struct
 import sys
+import tempfile
 import time
 import tty
 
@@ -102,6 +103,7 @@ class FakePiano:
         self.sounding_notes: set[int] = set()
         self.all_notes_off_count = 0
         self.restart_count = 0
+        self.reader = FrameReader()  # its error counts go into the stats, like the firmware's decoder
         self.started_at = time.monotonic()
         self.ota_size = 0
         self.ota_sha256 = b""
@@ -258,32 +260,54 @@ class FakePiano:
             "ble_midi_dropped": 0, "midi_messages": 0, "usb_midi_mounted": True, "ble_connections": 0,
             "power_source": "usb", "power_level": "ok", "battery_mv": 0, "battery_percent": 0, "dc_in_mv": 5000,
             "sound_running": True, "sound_voices": len(self.sounding_notes), "sound_load_percent": 12,
-            "sound_out_of_memory": 0,
+            "sound_out_of_memory": 0, "link_rx_dropped_bytes": 0,
+            "link_crc_errors": self.reader.crc_error_count, "link_framing_errors": self.reader.framing_error_count,
         }
 
 
-def open_pty() -> tuple[int, int, str]:
-    """Raw pty, so no byte is changed or echoed."""
+NO_CLIENT_POLL_S = 0.05
+
+
+def open_pty() -> tuple[int, str]:
+    """Raw pty, so no byte is changed or echoed. The port end is closed at
+    once: the PC app opens it."""
     controller_fd, port_fd = os.openpty()
     tty.setraw(port_fd)
     tty.setraw(controller_fd)
-    return controller_fd, port_fd, os.ttyname(port_fd)
+    port_path = os.ttyname(port_fd)
+    os.close(port_fd)
+    return controller_fd, port_path
+
+
+def point_link_at(link_path: str, port_path: str) -> None:
+    """Swaps the symlink in one step, so a client never sees it missing."""
+    new_link_path = f"{link_path}.new"
+    if os.path.lexists(new_link_path):
+        os.unlink(new_link_path)
+    os.symlink(port_path, new_link_path)
+    os.replace(new_link_path, link_path)
 
 
 def serve(args: argparse.Namespace) -> None:
+    """One pty per client session, behind one fixed symlink.
+
+    When a client goes away the fake makes a new pty, like a USB device that
+    comes back after a replug. Reusing the old one fails: a client that
+    crashed leaves its exclusive lock (TIOCEXCL) on it, and Linux keeps that
+    lock while the fake holds the other end.
+    """
     piano = FakePiano()
-    reader = FrameReader()
-    controller_fd, port_fd, port_path = open_pty()
-    if args.link_path:
-        if os.path.islink(args.link_path):
-            os.unlink(args.link_path)
-        os.symlink(port_path, args.link_path)
-    print(f"FAKE_PIANO_PORT={args.link_path or port_path}", flush=True)
+    reader = piano.reader
+    link_path = args.link_path or os.path.join(tempfile.gettempdir(), f"fake_piano_{os.getpid()}")
+    controller_fd, port_path = open_pty()
+    point_link_at(link_path, port_path)
+    print(f"FAKE_PIANO_PORT={link_path}", flush=True)
 
     demo_every_s = args.demo_every_ms / 1000 if args.demo_every_ms else None
     next_demo_at = time.monotonic() + (demo_every_s or 0)
     demo_count = 0
     has_sent_panic = False
+    has_client = False
     try:
         while True:
             wait_s = max(0.0, next_demo_at - time.monotonic()) if demo_every_s else None
@@ -292,8 +316,19 @@ def serve(args: argparse.Namespace) -> None:
             if readable:
                 try:
                     data = os.read(controller_fd, 4096)
-                except OSError:
-                    data = b""
+                    has_client = True
+                except OSError:  # EIO: no client has the port open
+                    if has_client:  # it went away: new pty, new session
+                        has_client = False
+                        piano.has_session = False
+                        reader.drop_partial_frame()
+                        os.close(controller_fd)
+                        controller_fd, port_path = open_pty()
+                        point_link_at(link_path, port_path)
+                        if args.verbose:
+                            print(f"client gone, now on {port_path}", file=sys.stderr)
+                    time.sleep(NO_CLIENT_POLL_S)
+                    continue
                 for frame in reader.push(data):
                     if args.verbose:
                         print(f"<- {frame.name} seq {frame.seq} ({len(frame.body)} B)", file=sys.stderr)
@@ -309,13 +344,15 @@ def serve(args: argparse.Namespace) -> None:
                             piano.key(key_index, True, 90), piano.key(key_index, False, 0)]
                     demo_count += 1
             for wire in out:
-                os.write(controller_fd, wire)
+                try:
+                    os.write(controller_fd, wire)
+                except OSError:
+                    break  # the client went away; the next read sees it
     except KeyboardInterrupt:
         pass
     finally:
-        if args.link_path and os.path.islink(args.link_path):
-            os.unlink(args.link_path)
-        os.close(port_fd)
+        if os.path.islink(link_path):
+            os.unlink(link_path)
         os.close(controller_fd)
 
 

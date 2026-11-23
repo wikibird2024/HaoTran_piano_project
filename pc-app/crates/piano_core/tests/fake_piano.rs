@@ -127,3 +127,14 @@ async fn killed_piano_means_link_lost_then_reconnecting() {
     }
     assert!(matches!(worker.status().state, BoardState::Reconnecting | BoardState::Disconnected));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_session_can_connect_after_the_first_closes() {
+    let fake = FakePiano::start(&[]);
+    let (first_worker, _sink) = connect(&fake).await;
+    first_worker.submit(Job::Disconnect).await.unwrap();
+    drop(first_worker);
+    tokio::time::sleep(Duration::from_millis(300)).await; /* the serial threads let go of the port */
+    let (second_worker, _sink) = connect(&fake).await;
+    assert!(second_worker.submit(Job::GetStats).await.is_ok());
+}

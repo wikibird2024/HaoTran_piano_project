@@ -5,7 +5,7 @@ import struct
 import unittest
 
 import fake_piano
-from piano_link import COMMANDS, ERRORS, Frame, FrameReader
+from piano_link import COMMANDS, ERRORS, Frame, FrameReader, encode_frame
 
 
 def make_image(size: int, project_name: bytes = b"piano64") -> bytes:
@@ -107,6 +107,12 @@ class FakePianoTests(unittest.TestCase):
         self.assertEqual(self.reply("REBOOT").name, "ACK")
         self.assert_nack(self.reply("GET_STATS"), "NOT_ALLOWED")
 
+    def test_stats_carry_the_link_error_counts(self):
+        self.reply("HELLO")
+        self.piano.reader.push(b"\x09\x01\x02\x00")
+        stats = self.reply("GET_STATS").json()
+        self.assertEqual((stats["link_crc_errors"], stats["link_framing_errors"]), (0, 1))
+
     def test_key_event_uses_the_note_settings(self):
         self.piano.settings.update(base_note=36, octave_shift=1, transpose=2)
         frame = FrameReader().push(self.piano.key(5, True, 90))[0]
@@ -115,3 +121,59 @@ class FakePianoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakePianoOnPtyTests(unittest.TestCase):
+    """The real process on a pty, like the PC app sees it."""
+
+    def setUp(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        script = Path(__file__).resolve().parent / "fake_piano.py"
+        self.process = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True)
+        self.port_path = self.process.stdout.readline().strip().removeprefix("FAKE_PIANO_PORT=")
+
+    def tearDown(self):
+        self.process.kill()
+        self.process.wait()
+        self.process.stdout.close()
+
+    def hello(self, port_fd: int) -> Frame:
+        import os
+        import select
+        os.write(port_fd, encode_frame(COMMANDS["HELLO"], 1))
+        reader = FrameReader()
+        while True:
+            readable, _, _ = select.select([port_fd], [], [], 2.0)
+            self.assertTrue(readable, "no reply from the fake piano")
+            for frame in reader.push(os.read(port_fd, 4096)):
+                if frame.seq == 1:
+                    return frame
+
+    def open_within(self, limit_s: float) -> int:
+        import os
+        import time
+        give_up_at = time.monotonic() + limit_s
+        while True:
+            try:
+                return os.open(self.port_path, os.O_RDWR | os.O_NOCTTY)
+            except OSError:
+                if time.monotonic() > give_up_at:
+                    raise
+                time.sleep(0.02)
+
+    def test_a_crashed_client_does_not_lock_the_port(self):
+        import fcntl
+        import os
+        import termios
+        import tty
+        port_fd = os.open(self.port_path, os.O_RDWR | os.O_NOCTTY)
+        tty.setraw(port_fd)
+        fcntl.ioctl(port_fd, termios.TIOCEXCL)  # what the serialport crate does on open
+        self.assertEqual(self.hello(port_fd).name, "DEVICE_INFO")
+        os.close(port_fd)  # a crash: no TIOCNXCL before the close
+        port_fd = self.open_within(1.0)  # the app's reconnect waits 1 s too
+        tty.setraw(port_fd)
+        self.assertEqual(self.hello(port_fd).name, "DEVICE_INFO", "a new session needs HELLO again")
+        os.close(port_fd)
