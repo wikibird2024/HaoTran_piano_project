@@ -133,9 +133,9 @@ file. ⚪ Check after the first real save.
 | Event | Payload | From |
 |---|---|---|
 | `board:state` | state, device info, error text | board worker |
-| `board:log` | batch of lines (≤ 200 or 50 ms) | client reader |
+| `board:log` | source (`link` / `console`), lines (≤ 200 or 50 ms) | client reader, console reader |
 | `board:key` | key, pressed, velocity, note | client reader |
-| `board:panic` | panic block + decoded frames | log fan-out |
+| `board:panic` | source, panic block (decoded on request) | console reader |
 | `ota:progress` | sent, total, resends | upload job |
 | `rescue:progress` | done, total | rescue job |
 | `midi:message` | time, bytes | MIDI monitor |
@@ -144,25 +144,36 @@ file. ⚪ Check after the first real save.
 Commands keep today's names (`connect_serial`, `get_settings`, …) plus
 `stop_all`, `board_state`, `open_folder`, `list_saved_settings`,
 `restore_settings`, `start_take`, `stop_take`, `decode_panic`,
-`set_firmware_elf`.
+`open_console_port`, `close_console_port`, `console_port`, `default_firmware_elf`.
 
 ## 6. Panic decode (idea 2)
 
+🟢 Built 2026-11-23 (`Docs/decisions/2026-11-23-panic-decode.md`).
+
 ```
- log line ─▶ PanicCollector (pure) ─▶ PanicBlock { reason, core, pc, backtrace[] }
-                                           │
-                                           ▼
-                          backtrace (addr2line on firmware/build/piano64.elf)
-                                           │
-                                           ▼
-                         board:panic event + crashes/<time>.txt + card in Logs
+ DevKit UART port ─▶ ConsoleReader (piano_core::console, own thread, read-only)
+  115200, plain text      │ lines                 │ lines
+                          ▼                       ▼
+                   PanicWatcher ─▶ PanicCollector (piano_protocol::panic_text)
+                          │ board:panic { source, block }   board:log { source: "console" }
+                          ▼
+   Logs page card ─▶ decode_panic ─▶ piano_core::backtrace (addr2line crate, ELF hash check)
+                                      → function, file:line per frame (inlined ones too)
 ```
 
-🟡 Where the panic text comes from: the ESP-IDF panic handler prints to
-the **UART console** (DevKit "UART" port), not to our USB link, because the
-link task is dead by then. So the Logs page gets a second source: "console
-port" (plain text at 115200). Later (proposal): a core dump in flash and a
-"last crash" summary sent over the link after the restart.
+- 🟢 The panic text never comes over the link: ESP-IDF prints it on the UART
+  console (UART0); the USB-Serial-JTAG second console cannot work while
+  TinyUSB owns the chip's USB. So the link has no panic watcher.
+- 🟢 Backtrace PCs are printed already moved to the call instruction
+  (`esp_cpu_process_stack_pc`, ESP-IDF v5.5.1): decoded as printed.
+- 🟢 Open: RTS off, then DTR off. DTR alone would set IO0 low (flash mode at
+  the next reset), RTS alone resets the chip. ⚪ Bench: opening does not reset.
+- 🟢 Rescue flash closes the console reader when it uses the same port.
+- 🟢 A pty (fake piano) is opened without the exclusive lock, so a crashed app
+  does not lock it for good.
+- Crash files (`crashes/<time>.txt`) come with step E (storage).
+- Later (proposal): a core dump summary in flash, sent over the link after
+  the restart, for a closed piano without the UART cable.
 
 ## 7. Python tools (`tools/`)
 
@@ -193,7 +204,7 @@ Protocol Lab). Out of scope there: firmware upload (PC does it).
 | A | 🟢 done 2026-11-23: Split into `piano_protocol` + `piano_core`, thin commands, `EventSink` | all moved tests pass, frontend builds |
 | B | 🟢 done 2026-11-23: Idea 1: `tools/piano_link.py`, `fake_piano.py`, `just fake-piano`; `piano_core` tests against it | tests pass |
 | C | 🟢 done 2026-11-23: Board worker + STOP ALL (+ `ALL_NOTES_OFF` in firmware) | worker tests, firmware build, host tests |
-| D | Idea 2: panic decode + console port | real panic text test |
+| D | 🟢 done 2026-11-23: Idea 2: panic decode + console port | real panic text test |
 | E | Idea 3: storage | temp-dir tests |
 | F | Idea 4: takes as `.mid` | write → read back |
 | G | Idea 5: bench runner | runs against the fake, JUnit valid |
@@ -205,5 +216,6 @@ Protocol Lab). Out of scope there: firmware upload (PC does it).
 - Tauri window: still needs the Linux packages (README).
 - 🟢 `serialport` on a pty: DTR fails there (ENOTTY), so `open_serial` skips DTR
   on `/dev/pts/*` only; real ports still need it.
-- Panic text over the console port on the real board.
+- Panic text over the console port on the real board, and that opening
+  the port (RTS, then DTR off) does not reset the board.
 - Anything on hardware.

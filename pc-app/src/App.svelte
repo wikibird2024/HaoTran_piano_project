@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, errorText, onEvent } from "./lib/api";
-  import { piano, addKey, addLog, applyBoardStatus } from "./lib/piano.svelte";
+  import { piano, addKey, addLog, addPanic, applyBoardStatus } from "./lib/piano.svelte";
   import ConnectPage from "./pages/ConnectPage.svelte";
   import FirmwarePage from "./pages/FirmwarePage.svelte";
   import LivePage from "./pages/LivePage.svelte";
@@ -35,11 +35,13 @@
   $effect(() => {
     const stops = [
       onEvent("board:state", applyBoardStatus),
-      onEvent("board:log", (batch) => batch.lines.forEach(addLog)),
+      onEvent("board:log", (batch) => batch.lines.forEach((line) => addLog(line, batch.source))),
+      onEvent("board:panic", addPanic),
       onEvent("board:key", addKey),
       onEvent("board:ota-status", (status) => (piano.otaStatus = status)),
     ];
     api.boardState().then(applyBoardStatus);
+    api.defaultFirmwareElf().then((elfPath) => (piano.firmwareElfPath ||= elfPath ?? ""));
     return () => {
       stops.forEach((stop) => stop.then((unlisten) => unlisten()));
     };

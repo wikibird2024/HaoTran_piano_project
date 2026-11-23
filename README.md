@@ -23,7 +23,7 @@ Author: Hao Tran
 | Firmware unit tests on the PC | `just test-host` |
 | PC library tests | `just app-test` |
 | Python tools tests | `just tools-test` |
-| Fake piano, no hardware | `just fake-piano` (then connect the app to `/tmp/piano64`; `--panic` adds a panic text) |
+| Fake piano, no hardware | `just fake-piano` (connect the app to `/tmp/piano64`; Logs page: UART port `/tmp/piano64-console`; `--panic` prints a crash there) |
 | All tests without hardware | `just test` |
 | Build firmware | `just build` |
 | Flash + log (DevKit "UART" port) | `just run` (port: `PIANO_PORT=/dev/ttyUSB0`) |

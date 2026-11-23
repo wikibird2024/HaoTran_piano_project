@@ -1,5 +1,40 @@
 <script lang="ts">
-  import { piano } from "../lib/piano.svelte";
+  import { api, errorText, type SerialPortEntry } from "../lib/api";
+  import { piano, addLog } from "../lib/piano.svelte";
+  import PanicCard from "../lib/PanicCard.svelte";
+
+  // The DevKit "UART" port: ESP-IDF prints a crash only there, not on the link.
+  const OTHER_PORT = "other";
+  let ports = $state<SerialPortEntry[]>([]);
+  let chosenPort = $state("");
+  let otherPortPath = $state("/tmp/piano64-console"); /* `just fake-piano` */
+  let consolePort = $state<string | null>(null);
+
+  async function findPorts() {
+    ports = await api.listSerialPorts();
+    consolePort = await api.consolePort();
+    chosenPort ||= ports.find((port) => port.is_uart_bridge)?.path ?? OTHER_PORT;
+  }
+
+  async function openConsole() {
+    const port = chosenPort === OTHER_PORT ? otherPortPath.trim() : chosenPort;
+    try {
+      await api.openConsolePort(port);
+      consolePort = port;
+      addLog(`reading the UART port ${port}`);
+    } catch (error) {
+      addLog(`UART port: ${errorText(error)}`);
+    }
+  }
+
+  async function closeConsole() {
+    await api.closeConsolePort();
+    consolePort = null;
+  }
+
+  $effect(() => {
+    findPorts();
+  });
 
   let filterText = $state("");
   let isPaused = $state(false);
@@ -31,6 +66,33 @@
 
 <div class="panel">
   <div class="row">
+    <strong>UART port</strong>
+    {#if consolePort}
+      <span class="dim">reading {consolePort}</span>
+      <button onclick={closeConsole}>Close</button>
+    {:else}
+      <select bind:value={chosenPort}>
+        {#each ports as port (port.path)}
+          <option value={port.path}>{port.path} {port.description}</option>
+        {/each}
+        <option value={OTHER_PORT}>Other path…</option>
+      </select>
+      {#if chosenPort === OTHER_PORT}<input bind:value={otherPortPath} />{/if}
+      <button onclick={openConsole}>Open</button>
+      <button onclick={findPorts}>Refresh</button>
+    {/if}
+  </div>
+  <div class="row" style="margin-top: 8px">
+    <strong>Firmware ELF</strong>
+    <input class="mono" style="flex: 1" placeholder="firmware/build/piano64.elf" bind:value={piano.firmwareElfPath} />
+  </div>
+  {#each piano.panics as panic, index (index)}
+    <PanicCard {panic} />
+  {/each}
+</div>
+
+<div class="panel">
+  <div class="row">
     <h2 style="margin: 0; flex: 1">Firmware log</h2>
     <input placeholder="filter" bind:value={filterText} />
     <button onclick={togglePause}>{isPaused ? "Go on" : "Pause"}</button>
@@ -39,7 +101,7 @@
   </div>
   <div class="log mono">
     {#each shown as line, index (index)}
-      <div class={levelOf(line.text)}><span class="dim">{line.time}</span> {line.text.replace(COLOR_CODES, "")}</div>
+      <div class={levelOf(line.text)}><span class="dim">{line.time}</span> {#if line.source === "console"}<span class="tag">UART</span>{/if}{line.text.replace(COLOR_CODES, "")}</div>
     {:else}
       <div class="dim">No log lines yet. They come while the app is connected.</div>
     {/each}
@@ -50,4 +112,5 @@
   .log { height: 560px; overflow-y: auto; margin-top: 12px; white-space: pre-wrap; }
   .bad { color: var(--bad); }
   .warn { color: var(--warn); }
+  .tag { color: var(--accent); margin-right: 1ch; }
 </style>

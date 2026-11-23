@@ -7,16 +7,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use piano_core::board::{BoardState, BoardWorker, ConnectTarget, Job, RealConnector, StopOutcome};
-use piano_core::events::{RecordingSink, BOARD_KEY, BOARD_LOG, OTA_PROGRESS};
+use piano_core::console::ConsoleReader;
+use piano_core::events::{RecordingSink, SharedSink, BOARD_KEY, BOARD_LOG, BOARD_PANIC, OTA_PROGRESS};
 use serde_json::json;
 
 const FAKE_PIANO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tools/fake_piano.py");
 const PORT_LINE_START: &str = "FAKE_PIANO_PORT=";
+const CONSOLE_LINE_START: &str = "FAKE_PIANO_CONSOLE=";
 
 /// The fake piano process; killed when the test ends.
 struct FakePiano {
     process: Child,
     port_path: String,
+    /// Set when started with `--console-path`.
+    console_path: Option<String>,
 }
 
 impl FakePiano {
@@ -27,10 +31,15 @@ impl FakePiano {
             .stdout(Stdio::piped())
             .spawn()
             .expect("python3 runs tools/fake_piano.py");
-        let mut first_line = String::new();
-        BufReader::new(process.stdout.take().unwrap()).read_line(&mut first_line).unwrap();
-        let port_path = first_line.trim().strip_prefix(PORT_LINE_START).expect("port line").to_string();
-        Self { process, port_path }
+        let mut output = BufReader::new(process.stdout.take().unwrap());
+        let mut read_value = |line_start: &str| {
+            let mut line = String::new();
+            output.read_line(&mut line).unwrap();
+            line.trim().strip_prefix(line_start).expect(line_start).to_string()
+        };
+        let port_path = read_value(PORT_LINE_START);
+        let console_path = extra_args.contains(&"--console-path").then(|| read_value(CONSOLE_LINE_START));
+        Self { process, port_path, console_path }
     }
 }
 
@@ -96,22 +105,57 @@ async fn firmware_upload_reaches_ready() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn logs_keys_and_panic_text_reach_the_sink() {
-    let fake = FakePiano::start(&["--demo-every-ms", "50", "--panic"]);
+async fn logs_and_keys_reach_the_sink() {
+    let fake = FakePiano::start(&["--demo-every-ms", "50"]);
     let (worker, sink) = connect(&fake).await;
     tokio::time::sleep(Duration::from_millis(400)).await;
-    let lines: Vec<String> = sink
-        .events_named(BOARD_LOG)
-        .iter()
-        .flat_map(|batch| batch["lines"].as_array().unwrap().clone())
-        .map(|line| line.as_str().unwrap().to_string())
-        .collect();
-    assert!(lines.iter().any(|line| line.starts_with("Guru Meditation Error")), "{lines:?}");
-    assert!(lines.iter().any(|line| line.starts_with("Backtrace: 0x42008a39")));
-    assert!(lines.iter().any(|line| line.contains("demo")));
+    let link_lines = log_lines(&sink, "link");
+    assert!(link_lines.iter().any(|line| line.contains("demo")), "{link_lines:?}");
     let keys = sink.events_named(BOARD_KEY);
     assert!(keys.iter().any(|key| key["is_pressed"] == true), "{keys:?}");
     drop(worker);
+}
+
+fn log_lines(sink: &RecordingSink, source: &str) -> Vec<String> {
+    sink.events_named(BOARD_LOG)
+        .iter()
+        .filter(|batch| batch["source"] == source)
+        .flat_map(|batch| batch["lines"].as_array().unwrap().clone())
+        .map(|line| line.as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn panic_on_the_console_port_becomes_a_panic_event() {
+    let fake = FakePiano::start(&["--demo-every-ms", "50", "--console-path", &temp_console_path(), "--panic"]);
+    let sink = RecordingSink::new();
+    let shared_sink: SharedSink = sink.clone();
+    let console = ConsoleReader::open(fake.console_path.as_deref().unwrap(), shared_sink).expect("console opens");
+    let (worker, link_sink) = connect(&fake).await; /* the fake panics after HELLO */
+    tokio::time::sleep(Duration::from_millis(400)).await;
+
+    let panics = sink.events_named(BOARD_PANIC);
+    assert_eq!(panics.len(), 1, "{panics:?}");
+    assert_eq!(panics[0]["source"], "console");
+    assert_eq!(panics[0]["block"]["core"], 0);
+    assert_eq!(panics[0]["block"]["frames"][0]["pc"], 0x4200_8a39);
+    assert_eq!(panics[0]["block"]["frames"].as_array().unwrap().len(), 3);
+    let console_lines = log_lines(&sink, "console");
+    assert!(console_lines.iter().any(|line| line == "Rebooting..."), "{console_lines:?}");
+    assert!(console_lines.iter().any(|line| line.starts_with("I (")), "colour codes are gone: {console_lines:?}");
+    assert!(link_sink.events_named(BOARD_PANIC).is_empty(), "the link never carries a panic");
+
+    assert!(console.is_reading());
+    console.close();
+    let end_lines = log_lines(&sink, "console");
+    assert_eq!(end_lines.last().map(String::as_str), Some("console port closed"));
+    drop(worker);
+}
+
+fn temp_console_path() -> String {
+    std::env::temp_dir().join(format!("fake_piano_console_{}_{:?}", std::process::id(), std::thread::current().id()))
+        .display()
+        .to_string()
 }
 
 #[tokio::test(flavor = "multi_thread")]

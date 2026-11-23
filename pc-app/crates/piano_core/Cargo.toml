@@ -12,6 +12,7 @@ default = []
 midi-input = ["dep:midir"]
 
 [dependencies]
+addr2line = { version = "0.25", features = ["loader"] }
 anyhow = "1"
 btleplug = "0.13"
 espflash = { version = "4", default-features = false, features = ["serialport"] }

@@ -3,7 +3,10 @@
 
 use std::time::Duration;
 
+use piano_core::backtrace::{self, DecodedPanic};
 use piano_core::board::{BoardStatus, ConnectTarget, Job, StopReport};
+use piano_core::console::ConsoleReader;
+use piano_core::piano_protocol::panic_text::PanicBlock;
 use piano_core::rescue;
 use piano_core::transport::{self, BleDeviceEntry, SerialPortEntry};
 use serde_json::Value;
@@ -112,6 +115,10 @@ pub async fn rescue_flash(state: State<'_, AppState>, port: String, path: String
         .await
         .map_err(text)?
         .map_err(|error| format!("{error:#}"))?;
+    /* the flash needs the same UART port the console reader holds */
+    if console_port(state.clone()).as_deref() == Some(port.as_str()) {
+        close_console_port(state.clone());
+    }
     run(&state, Job::RescueFlash { port_path: port, parts }).await.map(|_| ())
 }
 
@@ -129,4 +136,38 @@ pub fn open_midi_input(state: State<'_, AppState>, name: String) -> CommandResul
 #[tauri::command]
 pub fn close_midi_input(state: State<'_, AppState>) {
     state.midi.close();
+}
+
+/// Reads the DevKit UART console (panic texts). Replaces an open one.
+#[tauri::command]
+pub fn open_console_port(state: State<'_, AppState>, port: String) -> CommandResult<()> {
+    let mut console = state.console.lock().unwrap();
+    console.take(); /* closes the old reader first, so the same port can reopen */
+    *console = Some(ConsoleReader::open(&port, state.sink.clone()).map_err(|error| format!("{error:#}"))?);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn close_console_port(state: State<'_, AppState>) {
+    state.console.lock().unwrap().take();
+}
+
+/// The console port being read, or None (closed or unplugged).
+#[tauri::command]
+pub fn console_port(state: State<'_, AppState>) -> Option<String> {
+    let console = state.console.lock().unwrap();
+    console.as_ref().filter(|reader| reader.is_reading()).map(|reader| reader.port_path().to_string())
+}
+
+#[tauri::command]
+pub fn default_firmware_elf() -> Option<String> {
+    backtrace::default_elf_path().map(|path| path.display().to_string())
+}
+
+#[tauri::command]
+pub async fn decode_panic(block: PanicBlock, elf_path: String) -> CommandResult<DecodedPanic> {
+    tauri::async_runtime::spawn_blocking(move || backtrace::decode_panic(std::path::Path::new(&elf_path), &block))
+        .await
+        .map_err(text)?
+        .map_err(text)
 }

@@ -5,6 +5,8 @@
 //! - `protocol` / `codec`: the link protocol, byte for byte the same as the
 //!   firmware (`firmware/components/link_protocol`), checked against
 //!   `protocol/test_vectors.json`.
+//! - `panic_text`: ESP-IDF panic blocks and their backtrace.
 
 pub mod codec;
+pub mod panic_text;
 pub mod protocol;

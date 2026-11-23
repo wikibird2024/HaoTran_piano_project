@@ -3,12 +3,14 @@
 real piano over USB serial, without hardware.
 
     python3 tools/fake_piano.py              # prints FAKE_PIANO_PORT=<symlink to the pty>
-    python3 tools/fake_piano.py --demo-every-ms 500 --panic
+    python3 tools/fake_piano.py --demo-every-ms 500 --console-path /tmp/piano64-console --panic
 
 It answers like the firmware (Docs/protocol.md): HELLO first, settings with
 the same field ranges (all or nothing), stats, test notes, ALL_NOTES_OFF,
 Wi-Fi, firmware upload with offset, image and SHA-256 checks, OTA status,
-restart. Options add log lines, key events and an ESP-IDF panic text.
+restart. Options add log lines, key events and a second pty for the DevKit
+UART console (plain text), where the ESP-IDF panic text goes, like on the
+real board: the panic never comes over the link.
 Standard library only.
 """
 from __future__ import annotations
@@ -279,6 +281,17 @@ def open_pty() -> tuple[int, str]:
     return controller_fd, port_path
 
 
+def write_console(console_fd: int | None, text: str) -> None:
+    """Console text ends lines with CR LF like ESP-IDF. Nobody reading:
+    the pty buffer fills and the rest is dropped, like a UART."""
+    if console_fd is None:
+        return
+    try:
+        os.write(console_fd, (text.replace("\n", "\r\n") + "\r\n").encode("utf-8"))
+    except OSError:  # BlockingIOError when the buffer is full
+        pass
+
+
 def point_link_at(link_path: str, port_path: str) -> None:
     """Swaps the symlink in one step, so a client never sees it missing."""
     new_link_path = f"{link_path}.new"
@@ -302,6 +315,12 @@ def serve(args: argparse.Namespace) -> None:
     controller_fd, port_path = open_pty()
     point_link_at(link_path, port_path)
     print(f"FAKE_PIANO_PORT={link_path}", flush=True)
+    console_fd = None
+    if args.console_path:
+        console_fd, console_port_path = open_pty()
+        os.set_blocking(console_fd, False)
+        point_link_at(args.console_path, console_port_path)
+        print(f"FAKE_PIANO_CONSOLE={args.console_path}", flush=True)
 
     demo_every_s = args.demo_every_ms / 1000 if args.demo_every_ms else None
     next_demo_at = time.monotonic() + (demo_every_s or 0)
@@ -335,13 +354,14 @@ def serve(args: argparse.Namespace) -> None:
                     out += piano.handle(frame)
                     if frame.name == "HELLO" and args.panic and not has_sent_panic:
                         has_sent_panic = True
-                        out += [piano.log(line) for line in PANIC_TEXT.splitlines()]
+                        write_console(console_fd, PANIC_TEXT)
             if demo_every_s and time.monotonic() >= next_demo_at:
                 next_demo_at += demo_every_s
                 if piano.has_session:
                     key_index = demo_count % KEY_COUNT
                     out += [piano.log(f"fake piano: demo {demo_count}"),
                             piano.key(key_index, True, 90), piano.key(key_index, False, 0)]
+                    write_console(console_fd, f"\x1b[0;32mI ({demo_count}) fake: console demo {demo_count}\x1b[0m")
                     demo_count += 1
             for wire in out:
                 try:
@@ -351,18 +371,25 @@ def serve(args: argparse.Namespace) -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        if os.path.islink(link_path):
-            os.unlink(link_path)
+        for path in (link_path, args.console_path):
+            if path and os.path.islink(path):
+                os.unlink(path)
         os.close(controller_fd)
+        if console_fd is not None:
+            os.close(console_fd)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--link-path", help="also make this symlink to the pty, e.g. /tmp/piano64")
     parser.add_argument("--demo-every-ms", type=int, default=0, help="send a log line and a key press this often")
-    parser.add_argument("--panic", action="store_true", help="send an ESP-IDF panic text after HELLO")
+    parser.add_argument("--console-path", help="second pty for the UART console, e.g. /tmp/piano64-console")
+    parser.add_argument("--panic", action="store_true", help="print an ESP-IDF panic text on the console after HELLO")
     parser.add_argument("--verbose", action="store_true", help="print each frame received on stderr")
-    serve(parser.parse_args())
+    args = parser.parse_args()
+    if args.panic and not args.console_path:
+        parser.error("--panic needs --console-path: the real piano prints a panic only on its UART console")
+    serve(args)
 
 
 if __name__ == "__main__":

@@ -4,9 +4,10 @@
 
 mod commands;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use piano_core::board::{BoardWorker, RealConnector};
+use piano_core::console::ConsoleReader;
 use piano_core::events::EventSink;
 use piano_core::midi::MidiMonitor;
 use tauri::{AppHandle, Emitter, Manager};
@@ -26,6 +27,8 @@ pub struct AppState {
     pub worker: BoardWorker,
     pub sink: Arc<dyn EventSink>,
     pub midi: MidiMonitor,
+    /// The DevKit UART console, read for panic texts; None when closed.
+    pub console: Mutex<Option<ConsoleReader>>,
 }
 
 pub fn run() {
@@ -35,7 +38,7 @@ pub fn run() {
             let sink: Arc<dyn EventSink> = Arc::new(TauriSink { app: app.handle().clone() });
             let runtime = tauri::async_runtime::handle();
             let worker = BoardWorker::start(sink.clone(), Arc::new(RealConnector), runtime.inner());
-            app.manage(AppState { worker, sink, midi: MidiMonitor::default() });
+            app.manage(AppState { worker, sink, midi: MidiMonitor::default(), console: Mutex::new(None) });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -59,6 +62,11 @@ pub fn run() {
             commands::list_midi_inputs,
             commands::open_midi_input,
             commands::close_midi_input,
+            commands::open_console_port,
+            commands::close_console_port,
+            commands::console_port,
+            commands::default_firmware_elf,
+            commands::decode_panic,
         ])
         .run(tauri::generate_context!())
         .expect("Piano64 app failed to start");

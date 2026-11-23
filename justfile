@@ -54,7 +54,7 @@ tools-test:
 
 # Fake piano on a pty, linked at /tmp/piano64: connect the app to that port
 fake-piano *args:
-    python3 tools/fake_piano.py --link-path /tmp/piano64 --demo-every-ms 1000 {{args}}
+    python3 tools/fake_piano.py --link-path /tmp/piano64 --console-path /tmp/piano64-console --demo-every-ms 1000 {{args}}
 
 # PC app: run in dev mode
 app-dev:

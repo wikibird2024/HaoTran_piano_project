@@ -12,6 +12,21 @@ export type RescueProgress = { done_bytes: number; total_bytes: number };
 export type MidiMessage = { time_us: number; bytes: number[] };
 export type Json = Record<string, unknown>;
 
+// Mirrors piano_protocol::panic_text and piano_core::{console, backtrace}.
+export type LogSource = "link" | "console";
+export type BacktraceFrame = { pc: number; sp: number };
+export type PanicBlock = {
+  reason: string;
+  core: number | null;
+  frames: BacktraceFrame[];
+  is_corrupted: boolean;
+  elf_sha256: string | null;
+  lines: string[];
+};
+export type PanicEvent = { source: LogSource; block: PanicBlock };
+export type FrameLocation = { address: number; function: string | null; file: string | null; line: number | null; is_inlined: boolean };
+export type DecodedPanic = { elf_path: string; elf_sha256: string; is_elf_mismatch: boolean; locations: FrameLocation[] };
+
 // Mirrors piano_core::board (BoardStatus, StopReport).
 export type BoardState = "disconnected" | "connecting" | "connected" | "busy" | "updating" | "reconnecting";
 export type BoardStatus = {
@@ -49,12 +64,18 @@ export const api = {
   listMidiInputs: () => invoke<string[]>("list_midi_inputs"),
   openMidiInput: (name: string) => invoke<void>("open_midi_input", { name }),
   closeMidiInput: () => invoke<void>("close_midi_input"),
+  openConsolePort: (port: string) => invoke<void>("open_console_port", { port }),
+  closeConsolePort: () => invoke<void>("close_console_port"),
+  consolePort: () => invoke<string | null>("console_port"),
+  defaultFirmwareElf: () => invoke<string | null>("default_firmware_elf"),
+  decodePanic: (block: PanicBlock, elfPath: string) => invoke<DecodedPanic>("decode_panic", { block, elfPath }),
 };
 
 // Event names: the same constants as piano_core::events.
 export type EventPayloads = {
   "board:state": BoardStatus;
-  "board:log": { lines: string[] };
+  "board:log": { source: LogSource; lines: string[] };
+  "board:panic": PanicEvent;
   "board:key": KeyEvent;
   "board:ota-status": OtaStatus;
   "ota:progress": OtaProgress;

@@ -25,7 +25,7 @@ use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot, watch};
 use tokio::time::Instant;
 
 use crate::client::{LinkError, PianoClient, PianoEvent};
-use crate::events::{self, LogBatch, RescueProgress, SharedSink};
+use crate::events::{self, LogBatch, LogSource, RescueProgress, SharedSink};
 use crate::ota::{upload_firmware, OtaError, OtaOptions};
 use crate::rescue::{flash_parts, FlashPart};
 use crate::transport::{self, TransportLink};
@@ -682,6 +682,6 @@ async fn forward_events(
 
 fn flush_lines(sink: &SharedSink, lines: &mut Vec<String>) {
     if !lines.is_empty() {
-        events::emit(sink, events::BOARD_LOG, &LogBatch { lines: std::mem::take(lines) });
+        events::emit(sink, events::BOARD_LOG, &LogBatch { source: LogSource::Link, lines: std::mem::take(lines) });
     }
 }

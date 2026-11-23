@@ -28,7 +28,7 @@ Choice: **1** now (proven, no firmware change); 2 later for the finished piano.
 | 1 | `piano_protocol::panic_text` (copy) | Face_unlock tests + fake's text |
 | 2 | `piano_core::backtrace` (addr2line 0.25) + ELF hash check | decodes `app_main` in `piano64.elf` |
 | 3 | `piano_core::console`: read-only, DTR/RTS off | pty test → `board:panic` |
-| 4 | Link LOG lines through the collector too | fake `--panic` test |
+| 4 | ~~Link LOG lines through the collector~~ dropped: the link never carries a panic | - |
 | 5 | Fake piano `--console-path` | tools tests |
 | 6 | Commands `open_console_port`, `close_console_port`, `decode_panic` | build, clippy |
 | 7 | Crash card + port picker in Logs | svelte-check, real window |

@@ -77,7 +77,7 @@ pub fn list_serial_ports() -> Vec<SerialPortEntry> {
 
 /// A pseudo terminal (the fake piano, `tools/fake_piano.py`) has no modem
 /// lines, so setting DTR there fails with ENOTTY. Real ports still need it.
-fn is_pty(path: &str) -> bool {
+pub(crate) fn is_pty(path: &str) -> bool {
     std::fs::canonicalize(path).is_ok_and(|real_path| real_path.starts_with("/dev/pts/"))
 }
 

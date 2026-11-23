@@ -29,8 +29,18 @@ pub const RESCUE_PROGRESS: &str = "rescue:progress";
 pub const MIDI_MESSAGE: &str = "midi:message";
 pub const TAKE_STATE: &str = "take:state";
 
+/// Where a log line came from: the piano link, or the DevKit UART console
+/// (the only place a panic is printed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogSource {
+    Link,
+    Console,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct LogBatch {
+    pub source: LogSource,
     pub lines: Vec<String>,
 }
 

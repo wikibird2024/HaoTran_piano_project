@@ -1,11 +1,15 @@
 // State shared by all pages, filled by piano events.
-import { api, type BoardStatus, type Json, type KeyEvent, type OtaStatus } from "./api";
+import { api, errorText, type BoardStatus, type DecodedPanic, type Json, type KeyEvent, type LogSource, type OtaStatus, type PanicEvent } from "./api";
 
 export const KEY_COUNT = 64;
 const LOG_LINES_MAX = 2000;
 const KEY_HISTORY_MAX = 40;
 
-export type LogLine = { time: string; text: string };
+const PANICS_MAX = 20;
+
+/** "app" lines are the app's own notes (link lost, STOP ALL, ...). */
+export type LogLine = { time: string; text: string; source: LogSource | "app" };
+export type PanicRecord = PanicEvent & { time: string; decoded: DecodedPanic | null; decodeError: string };
 export type KeyHistoryItem = KeyEvent & { time: string };
 
 export const piano = $state({
@@ -18,14 +22,17 @@ export const piano = $state({
   keyVelocity: new Array<number>(KEY_COUNT).fill(0),
   keyHistory: [] as KeyHistoryItem[],
   otaStatus: null as OtaStatus | null,
+  panics: [] as PanicRecord[],
+  /** Firmware ELF used to decode panics; the build in this repo by default. */
+  firmwareElfPath: "",
 });
 
 function clockText(): string {
   return new Date().toLocaleTimeString([], { hour12: false });
 }
 
-export function addLog(text: string): void {
-  piano.logs.push({ time: clockText(), text });
+export function addLog(text: string, source: LogLine["source"] = "app"): void {
+  piano.logs.push({ time: clockText(), text, source });
   if (piano.logs.length > LOG_LINES_MAX) {
     piano.logs.splice(0, piano.logs.length - LOG_LINES_MAX);
   }
@@ -80,4 +87,24 @@ export function noteForKey(keyIndex: number): number | null {
   const note =
     Number(settings.base_note) + keyIndex + 12 * Number(settings.octave_shift) + Number(settings.transpose);
   return note >= 0 && note <= 127 ? note : null;
+}
+
+export function addPanic(event: PanicEvent): void {
+  piano.panics.unshift({ ...event, time: clockText(), decoded: null, decodeError: "" });
+  piano.panics.splice(PANICS_MAX);
+  decodePanic(piano.panics[0]);
+}
+
+/** Looks the backtrace up in the firmware ELF; the result lands on the record. */
+export async function decodePanic(record: PanicRecord): Promise<void> {
+  record.decodeError = "";
+  if (!piano.firmwareElfPath) {
+    record.decodeError = "no firmware ELF file set";
+    return;
+  }
+  try {
+    record.decoded = await api.decodePanic(record.block, piano.firmwareElfPath);
+  } catch (error) {
+    record.decodeError = errorText(error);
+  }
 }
