@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Author | Hao Tran |
-| Version | 0.2 |
-| Date | 2026-11-21 |
+| Version | 0.3 |
+| Date | 2026-11-23 |
 | Status | 🟡 Software built and tested on the PC; hardware not checked yet (section 11) |
 
 Status lights: 🟢 decided / done, 🟡 needs a look, 🔴 rejected, ⚪ not checked yet.
@@ -29,11 +29,12 @@ Bluetooth and a PC app, and learn embedded development while doing it.
 | G6 | Bluetooth MIDI + PC link over Bluetooth | 🟢 code done |
 | G7 | PC app: test, logs, settings, firmware update | 🟢 code done, 🟡 app window needs system libs |
 | G8 | Firmware update over USB, BLE and WiFi, with rollback | 🟢 code done |
-| G9 | Battery or 5-12 V DC | 🟢 code done, ⚪ power board to build |
+| G9 | Battery (1 Li-ion cell, USB-C charge) | 🟡 decided, firmware limits at step 13, ⚪ board |
 | G10 | Sustain pedal | 🟢 code done |
 | G11 | Learn: GPIO, timers, FreeRTOS, USB, BLE, I2S, DMA, OTA | the point |
 
-Not in scope for v1: weighted / hammer action, recording, a sequencer.
+Not in scope for v1: weighted / hammer action, recording on the piano, a sequencer,
+a phone app, a home update server (parked 2026-11-23). Takes are recorded on the PC (`.mid`).
 
 ---
 
@@ -192,23 +193,29 @@ Firmware size now: 2.1 MB (48% of a slot free).
 
 ## 10. Power
 
+🟢 Decided 2026-11-23 (`Docs/decisions/2026-11-23-project-plan.md`): one
+Li-ion cell and a USB-C power-bank board. ⚪ Firmware still has the 2S / AA
+limits; they change at build step 13, before the first cell is connected.
+
 ```
- battery (2S Li-ion or 6 x AA) --[fuse]--> DC jack switch contact --+--> buck-boost 5 V 2 A --> ESP32 5V pin + amp
- DC jack 5-12 V ---------------------------------------------------+
- (a plug in the jack opens the switch: battery cut off)
- dividers 100k/22k --> GPIO1 (battery), GPIO2 (DC in)
+ USB-C (panel) --5 V--> power-bank board (charge + power path + boost 5 V) --> ESP32 5V pin + amp
+                              ^
+ 1S2P 18650, protected --[fuse]--'          divider --> GPIO1 (battery)
+ same USB-C: native USB D+/D- --> ESP32 (MIDI + PC app)
 ```
 
-- 🔴 Plain OR diodes or one P-MOSFET are not safe: either the battery drains
-  into a lower adapter voltage (5 V adapter, 8 V battery), or a 12 V adapter
-  pushes current into the Li-ion battery through the MOSFET body diode.
-- 🟢 Use a DC jack with a switch contact (as most keyboards do; check the
-  old one), or an ideal-diode controller (e.g. LTC4412) for switch-over.
-- Buck-boost, not buck: 5 V in must still give 5 V out.
-- Battery levels (2S Li-ion): warn below 6.8 V for 5 s, stop below 6.4 V
-  for 10 s (amp peaks dip it), then notes off, amp off, deep sleep. AA x6:
-  warn 6.0 V, stop 5.4 V. Li-ion also needs a BMS board (cell protection).
-- No charging inside in v1 (⚪ Q6).
+- One USB-C port charges, carries MIDI and the PC app. Any phone charger
+  works, and the piano plays while charging (power path).
+- The whole system runs on 5 V, so 1 cell + a 5 V boost is enough; the
+  5-12 V DC jack goes away.
+- Board: IP5306-class module or Adafruit PowerBoost 1000C (1 A out: tight).
+  🟡 Bench-test the output while the charger is plugged in, and the IP5306
+  turn-off below 50 mA, before the case is closed.
+- Battery levels (1S, ⚪ estimates): warn about 3.3 V, stop about 3.1 V for
+  10 s (amp peaks dip it), then notes off, amp off, deep sleep. The cutoff
+  stays; only its limits change.
+- Protected cells or a 1S protection board, fuse at the cell. Cells must
+  stay cool while charging and playing loud (checklist item 10).
 - ⚪ Check the DevKit's USB / 5 V diode before feeding 5 V into the 5V pin
   with a PC plugged in.
 
@@ -249,7 +256,7 @@ but working keys is kept; the rescue flash over the UART port covers it.
 | Q3 | ⚪ Lowest key name (note of key 0)? | default C2 for now |
 | Q4 | ⚪ Old speaker: ohms and watts? | amp choice |
 | Q5 | ⚪ Exact 3.5" module (ST7796 + FT6336?) | M5 |
-| Q6 | ⚪ Battery: 2S Li-ion or 6 x AA? Charge inside? | power board |
+| Q6 | 🟢 1S Li-ion + USB-C power-bank board, charges inside (2026-11-23) | - |
 | Q7 | ⚪ USB PID: 0x8164 is a test number | before sharing the device |
 
 ---
@@ -264,8 +271,8 @@ but working keys is kept; the rescue flash over the UART port covers it.
 | 1N4148 | 130 | only if the keybed has no diodes |
 | 3.5" ST7796 + FT6336 module | 1 | screen |
 | MAX98357A board | 1-2 | sound |
-| Buck-boost 5 V 2 A (3-14 V in) | 1 | power |
-| DC jack with switch contact | 1 | battery cut-off when DC is in |
+| USB-C power-bank board (IP5306-class or PowerBoost 1000C) | 1 | charge + 5 V |
+| 18650 cell, protected | 2 (1S2P) | battery |
 | Fuse 2 A + holder | 1 | battery line |
 | 6.35 mm jack | 1 | pedal |
 | Resistors 100k / 22k | 2 + 2 | voltage dividers |
