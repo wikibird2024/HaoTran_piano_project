@@ -1,0 +1,11 @@
+schema: ht.project/v1
+id: piano64
+name: Piano64
+kind: device
+status: active                 # last work 2026-11-23
+summary: Old 64-key keyboard turned into a digital piano (ESP32-S3) + PC app
+speaks: []                     # own protocol (protocol/) today; moves to HaoLink last
+commands:
+  build: just build
+  test: just test-host
+  flash: just flash
